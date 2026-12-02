@@ -22,9 +22,16 @@ function VolunteerCorner({ user, onBack }) {
 
       const activityData = await activityResponse.json();
 
-      if (activityResponse.ok) {
-        setActivities(activityData.activities || []);
+      if (!activityResponse.ok) {
+        throw new Error("Unable to load activities.");
       }
+
+      // Backend returns a direct array.
+      setActivities(
+        Array.isArray(activityData)
+          ? activityData
+          : activityData.activities || []
+      );
 
       const registrationResponse = await fetch(
         `${API_URL}/my-registrations`,
@@ -33,12 +40,26 @@ function VolunteerCorner({ user, onBack }) {
 
       const registrationData = await registrationResponse.json();
 
-      if (registrationResponse.ok) {
-        setRegistrations(registrationData.registrations || []);
+      if (!registrationResponse.ok) {
+        throw new Error("Unable to load registrations.");
       }
+
+      // Backend returns a direct array.
+      // It uses registration_id instead of id.
+      const registrationList = Array.isArray(registrationData)
+        ? registrationData
+        : registrationData.registrations || [];
+
+      setRegistrations(
+        registrationList.map((registration) => ({
+          ...registration,
+          id: registration.registration_id ?? registration.id
+        }))
+      );
+
     } catch (error) {
       console.error("Failed to load volunteer data:", error);
-      setMessage("Unable to connect to the server.");
+      setMessage("Unable to load volunteer data. Please try again.");
     } finally {
       setLoading(false);
     }
