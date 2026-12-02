@@ -4,6 +4,9 @@ import { useState, useEffect } from "react";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import VolunteerCorner from "./pages/VolunteerCorner";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminActivities from "./pages/AdminActivities";
 
 const API_URL = "http://localhost:5000/api/auth";
 
@@ -77,11 +80,42 @@ function App() {
     );
   }
 
-  // KWIFT Dashboard after login
+  // Admin Activity Management
+  if (user.role === "admin" && currentPage === "admin-activities") {
+    return (
+      <AdminActivities
+        onBack={() => setCurrentPage("dashboard")}
+      />
+    );
+  }
+
+  // Admin Dashboard
+  if (user.role === "admin") {
+    return (
+      <AdminDashboard
+        user={user}
+        onLogout={handleLogout}
+        onManageActivities={() => setCurrentPage("admin-activities")}
+      />
+    );
+  }
+
+  // Volunteer Corner page
+  if (currentPage === "volunteer") {
+    return (
+      <VolunteerCorner
+        user={user}
+        onBack={() => setCurrentPage("dashboard")}
+      />
+    );
+  }
+
+  // General User / Volunteer Dashboard
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
+      onVolunteerClick={() => setCurrentPage("volunteer")}
     />
   );
 }

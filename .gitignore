@@ -1,20 +1,24 @@
-
 # Python
 __pycache__/
 *.py[cod]
 venv/
 .venv/
+.venv_new/
 
 # Node
 node_modules/
 dist/
 
 # Database
+*.db
 backend/database/*.db
 
 # Environment variables
 .env
 .env.*
+
+# Sensitive utility scripts
+backend/reset_password.py
 
 # Editor and system files
 .vscode/
