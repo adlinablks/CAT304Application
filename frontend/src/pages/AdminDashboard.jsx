@@ -73,7 +73,35 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
         return;
       }
 
-      setStatistics(data);
+      // Backend returns statistics inside data.statistics
+      const stats = data.statistics || {};
+
+      // Backend returns popular activities as an array
+      const popularActivities = Array.isArray(data.popular_activities)
+        ? data.popular_activities
+        : [];
+
+      // Find the activity with the most active registrations
+      const popularActivity = popularActivities.find(
+        (activity) => Number(activity.registration_count) > 0
+      );
+
+      // Format data for the frontend
+      setStatistics({
+        total_registrations: Number(stats.total_registrations) || 0,
+        total_volunteers: Number(stats.total_volunteers) || 0,
+        pending: Number(stats.pending) || 0,
+        approved: Number(stats.approved) || 0,
+        rejected: Number(stats.rejected) || 0,
+        cancelled: Number(stats.cancelled) || 0,
+
+        popular_activity: popularActivity
+          ? {
+              title: popularActivity.title,
+              total: Number(popularActivity.registration_count) || 0
+            }
+          : null
+      });
 
     } catch (error) {
       console.error("Statistics loading error:", error);
@@ -235,7 +263,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     Total Registrations
                   </p>
                   <h3 className="text-3xl font-bold mt-2">
-                    {statistics.total_registrations ?? 0}
+                    {statistics.total_registrations}
                   </h3>
                 </div>
 
@@ -244,7 +272,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     Total Volunteers
                   </p>
                   <h3 className="text-3xl font-bold mt-2 text-kwift-yellow">
-                    {statistics.total_volunteers ?? 0}
+                    {statistics.total_volunteers}
                   </h3>
                 </div>
 
@@ -253,7 +281,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     Approved Applications
                   </p>
                   <h3 className="text-3xl font-bold mt-2 text-green-700">
-                    {statistics.approved ?? 0}
+                    {statistics.approved}
                   </h3>
                 </div>
 
@@ -262,7 +290,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     Pending Applications
                   </p>
                   <h3 className="text-3xl font-bold mt-2 text-kwift-red">
-                    {statistics.pending ?? 0}
+                    {statistics.pending}
                   </h3>
                 </div>
 
@@ -282,7 +310,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                       Pending
                     </p>
                     <p className="text-2xl font-bold text-yellow-600">
-                      {statistics.pending ?? 0}
+                      {statistics.pending}
                     </p>
                   </div>
 
@@ -291,7 +319,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                       Rejected
                     </p>
                     <p className="text-2xl font-bold text-kwift-red">
-                      {statistics.rejected ?? 0}
+                      {statistics.rejected}
                     </p>
                   </div>
 
@@ -300,7 +328,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                       Cancelled
                     </p>
                     <p className="text-2xl font-bold text-kwift-grey">
-                      {statistics.cancelled ?? 0}
+                      {statistics.cancelled}
                     </p>
                   </div>
 
@@ -322,12 +350,12 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     </h4>
 
                     <p className="text-sm text-kwift-grey mt-1">
-                      {statistics.popular_activity.total} registrations
+                      {statistics.popular_activity.total} active registrations
                     </p>
                   </>
                 ) : (
                   <p className="mt-2 text-kwift-grey">
-                    No registrations yet.
+                    No active registrations yet.
                   </p>
                 )}
 
