@@ -26,10 +26,24 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
         return;
       }
 
-      setRegistrations(data.registrations);
+      // Support both array and object API responses
+      const rawRegistrations = Array.isArray(data)
+        ? data
+        : Array.isArray(data.registrations)
+        ? data.registrations
+        : [];
+
+      // Convert backend field names into frontend field names
+      const formattedRegistrations = rawRegistrations.map((item) => ({
+        ...item,
+        id: item.registration_id ?? item.id,
+        title: item.activity_title ?? item.title
+      }));
+
+      setRegistrations(formattedRegistrations);
 
       if (selectedRegistration) {
-        const updatedItem = data.registrations.find(
+        const updatedItem = formattedRegistrations.find(
           (item) => item.id === selectedRegistration.id
         );
 
@@ -37,7 +51,9 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
       }
 
     } catch (error) {
+      console.error("Registration loading error:", error);
       setMessage("Unable to connect to the backend.");
+      setRegistrations([]);
     } finally {
       setLoading(false);
     }
@@ -57,9 +73,38 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
         return;
       }
 
-      setStatistics(data);
+      // Backend returns statistics inside data.statistics
+      const stats = data.statistics || {};
+
+      // Backend returns popular activities as an array
+      const popularActivities = Array.isArray(data.popular_activities)
+        ? data.popular_activities
+        : [];
+
+      // Find the activity with the most active registrations
+      const popularActivity = popularActivities.find(
+        (activity) => Number(activity.registration_count) > 0
+      );
+
+      // Format data for the frontend
+      setStatistics({
+        total_registrations: Number(stats.total_registrations) || 0,
+        total_volunteers: Number(stats.total_volunteers) || 0,
+        pending: Number(stats.pending) || 0,
+        approved: Number(stats.approved) || 0,
+        rejected: Number(stats.rejected) || 0,
+        cancelled: Number(stats.cancelled) || 0,
+
+        popular_activity: popularActivity
+          ? {
+              title: popularActivity.title,
+              total: Number(popularActivity.registration_count) || 0
+            }
+          : null
+      });
 
     } catch (error) {
+      console.error("Statistics loading error:", error);
       setMessage("Unable to load registration statistics.");
     }
   }
@@ -87,7 +132,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
 
       const data = await response.json();
 
-      setMessage(data.message);
+      setMessage(data.message || "Registration status updated.");
 
       if (response.ok) {
         await Promise.all([
@@ -97,6 +142,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
       }
 
     } catch (error) {
+      console.error("Status update error:", error);
       setMessage("Unable to update registration.");
     }
   }
@@ -106,8 +152,8 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
     const search = searchTerm.toLowerCase();
 
     const matchesSearch =
-      item.full_name.toLowerCase().includes(search) ||
-      item.email.toLowerCase().includes(search);
+      (item.full_name || "").toLowerCase().includes(search) ||
+      (item.email || "").toLowerCase().includes(search);
 
     const matchesStatus =
       statusFilter === "All" ||
@@ -155,7 +201,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
 
         <div className="flex items-center gap-5">
           <span className="text-sm">
-            {user.full_name}
+            {user?.full_name || "Admin"}
           </span>
 
           <button
@@ -304,12 +350,12 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     </h4>
 
                     <p className="text-sm text-kwift-grey mt-1">
-                      {statistics.popular_activity.total} registrations
+                      {statistics.popular_activity.total} active registrations
                     </p>
                   </>
                 ) : (
                   <p className="mt-2 text-kwift-grey">
-                    No registrations yet.
+                    No active registrations yet.
                   </p>
                 )}
 
@@ -411,27 +457,27 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                     >
                       <td className="p-4">
                         <p className="font-semibold">
-                          {item.full_name}
+                          {item.full_name || "Unknown"}
                         </p>
                         <p className="text-xs text-kwift-grey">
-                          {item.email}
+                          {item.email || "No email"}
                         </p>
                         <p className="text-xs text-kwift-grey">
-                          {item.phone}
+                          {item.phone || "No phone"}
                         </p>
                       </td>
 
                       <td className="p-4">
                         <p className="font-semibold">
-                          {item.title}
+                          {item.title || "Unknown activity"}
                         </p>
                         <p className="text-xs text-kwift-grey">
-                          {item.category}
+                          {item.category || "Not specified"}
                         </p>
                       </td>
 
                       <td className="p-4 text-sm">
-                        {item.location}
+                        {item.location || "Not specified"}
                       </td>
 
                       <td className="p-4">
@@ -444,7 +490,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                             ? "bg-red-100 text-red-800"
                             : "bg-gray-100 text-gray-700"
                         }`}>
-                          {item.status}
+                          {item.status || "Unknown"}
                         </span>
                       </td>
 
@@ -528,7 +574,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
               <div>
                 <p className="text-xs text-kwift-grey">Volunteer Name</p>
                 <p className="font-semibold">
-                  {selectedRegistration.full_name}
+                  {selectedRegistration.full_name || "Not available"}
                 </p>
               </div>
 
@@ -536,14 +582,14 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                 <div>
                   <p className="text-xs text-kwift-grey">Email</p>
                   <p className="font-medium break-all">
-                    {selectedRegistration.email}
+                    {selectedRegistration.email || "Not available"}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-kwift-grey">Phone</p>
                   <p className="font-medium">
-                    {selectedRegistration.phone}
+                    {selectedRegistration.phone || "Not available"}
                   </p>
                 </div>
               </div>
@@ -553,7 +599,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
               <div>
                 <p className="text-xs text-kwift-grey">Activity</p>
                 <p className="font-semibold">
-                  {selectedRegistration.title}
+                  {selectedRegistration.title || "Not available"}
                 </p>
               </div>
 
@@ -561,14 +607,14 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                 <div>
                   <p className="text-xs text-kwift-grey">Category</p>
                   <p className="font-medium">
-                    {selectedRegistration.category}
+                    {selectedRegistration.category || "Not available"}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-kwift-grey">Location</p>
                   <p className="font-medium">
-                    {selectedRegistration.location}
+                    {selectedRegistration.location || "Not available"}
                   </p>
                 </div>
               </div>
@@ -576,7 +622,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
               <div>
                 <p className="text-xs text-kwift-grey">Activity Date</p>
                 <p className="font-medium">
-                  {selectedRegistration.date}
+                  {selectedRegistration.date || "Not available"}
                 </p>
               </div>
 
@@ -586,7 +632,7 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
                 <div>
                   <p className="text-xs text-kwift-grey">Registration Status</p>
                   <p className="font-semibold">
-                    {selectedRegistration.status}
+                    {selectedRegistration.status || "Not available"}
                   </p>
                 </div>
 
