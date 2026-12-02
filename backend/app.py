@@ -1,18 +1,26 @@
 
+import os
+from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
-
-import os
 
 from database.db import init_db
 from routes.auth_routes import auth_bp
 from routes.volunteer_routes import volunteer_bp
 from routes.admin_routes import admin_bp
 
+# Load environment variables
+BASE_DIR = os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))
+)
+
+load_dotenv(
+    os.path.join(BASE_DIR, ".env"),
+    override=True
+)
+
 app = Flask(__name__)
 
-# Development secret only.
-# Set KWIFT_SECRET_KEY in the environment before deployment.
 app.config["SECRET_KEY"] = os.environ.get(
     "KWIFT_SECRET_KEY",
     "kwift-development-secret-change-before-deployment"

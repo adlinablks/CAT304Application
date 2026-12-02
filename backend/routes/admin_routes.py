@@ -5,7 +5,7 @@ from database.db import get_db_connection
 admin_bp = Blueprint("admin", __name__)
 
 
-# Check whether the logged-in user is an admin
+# Check whether logged-in user is admin
 def is_admin():
     user_id = session.get("user_id")
 
@@ -14,147 +14,126 @@ def is_admin():
 
     connection = get_db_connection()
 
-    user = connection.execute("""
-        SELECT role FROM users
-        WHERE id = ?
-    """, (user_id,)).fetchone()
+    try:
+        user = connection.execute(
+            "SELECT role FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
 
-    connection.close()
+        return user is not None and user["role"] == "admin"
 
-    return user is not None and user["role"] == "admin"
+    finally:
+        connection.close()
 
 
-# Get all volunteer registrations
+# Get all registrations
 @admin_bp.route("/registrations", methods=["GET"])
 def get_all_registrations():
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     connection = get_db_connection()
 
-    registrations = connection.execute("""
-        SELECT
-            volunteer_registrations.id,
-            volunteer_registrations.status,
-            volunteer_registrations.registered_at,
-            users.full_name,
-            users.email,
-            users.phone,
-            volunteer_activities.title,
-            volunteer_activities.location,
-            volunteer_activities.date,
-            volunteer_activities.category
-        FROM volunteer_registrations
-        JOIN users
-            ON volunteer_registrations.user_id = users.id
-        JOIN volunteer_activities
-            ON volunteer_registrations.activity_id = volunteer_activities.id
-        ORDER BY volunteer_registrations.registered_at DESC
-    """).fetchall()
+    try:
+        registrations = connection.execute("""
+            SELECT
+                r.id AS registration_id,
+                r.status,
+                r.registered_at,
+                u.id AS user_id,
+                u.full_name,
+                u.email,
+                u.phone,
+                a.id AS activity_id,
+                a.title AS activity_title,
+                a.location,
+                a.date
+            FROM volunteer_registrations r
+            JOIN users u ON r.user_id = u.id
+            JOIN volunteer_activities a ON r.activity_id = a.id
+            ORDER BY r.registered_at DESC
+        """).fetchall()
 
-    connection.close()
+        return jsonify([
+            dict(registration) for registration in registrations
+        ]), 200
 
-    return jsonify({
-        "registrations": [dict(item) for item in registrations]
-    }), 200
+    finally:
+        connection.close()
 
 
-# Get registration statistics
+# Get dashboard statistics
 @admin_bp.route("/statistics", methods=["GET"])
 def get_statistics():
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     connection = get_db_connection()
 
-    total_registrations = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-    """).fetchone()["total"]
+    try:
+        stats = connection.execute("""
+            SELECT
+                COUNT(*) AS total_registrations,
+                COUNT(DISTINCT user_id) AS total_volunteers,
+                COUNT(*) FILTER (WHERE status = 'Pending') AS pending,
+                COUNT(*) FILTER (WHERE status = 'Approved') AS approved,
+                COUNT(*) FILTER (WHERE status = 'Rejected') AS rejected,
+                COUNT(*) FILTER (WHERE status = 'Cancelled') AS cancelled
+            FROM volunteer_registrations
+        """).fetchone()
 
-    total_volunteers = connection.execute("""
-        SELECT COUNT(DISTINCT user_id) AS total
-        FROM volunteer_registrations
-    """).fetchone()["total"]
+        popular_activities = connection.execute("""
+            SELECT
+                a.id,
+                a.title,
+                COUNT(r.id) AS registration_count
+            FROM volunteer_activities a
+            LEFT JOIN volunteer_registrations r
+                ON a.id = r.activity_id
+                AND r.status IN ('Pending', 'Approved')
+            GROUP BY a.id, a.title
+            ORDER BY registration_count DESC
+            LIMIT 5
+        """).fetchall()
 
-    pending = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE status = 'Pending'
-    """).fetchone()["total"]
+        return jsonify({
+            "statistics": dict(stats),
+            "popular_activities": [
+                dict(activity) for activity in popular_activities
+            ]
+        }), 200
 
-    approved = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE status = 'Approved'
-    """).fetchone()["total"]
-
-    rejected = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE status = 'Rejected'
-    """).fetchone()["total"]
-
-    cancelled = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE status = 'Cancelled'
-    """).fetchone()["total"]
-
-    popular_activity = connection.execute("""
-        SELECT
-            volunteer_activities.title,
-            COUNT(volunteer_registrations.id) AS total
-        FROM volunteer_registrations
-        JOIN volunteer_activities
-            ON volunteer_registrations.activity_id = volunteer_activities.id
-        GROUP BY volunteer_activities.id
-        ORDER BY total DESC, volunteer_activities.title ASC
-        LIMIT 1
-    """).fetchone()
-
-    connection.close()
-
-    return jsonify({
-        "total_registrations": total_registrations,
-        "total_volunteers": total_volunteers,
-        "pending": pending,
-        "approved": approved,
-        "rejected": rejected,
-        "cancelled": cancelled,
-        "popular_activity": dict(popular_activity) if popular_activity else None
-    }), 200
+    finally:
+        connection.close()
 
 
-# Get all volunteer activities
+# Get all activities
 @admin_bp.route("/activities", methods=["GET"])
-def get_all_activities():
-
+def get_admin_activities():
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     connection = get_db_connection()
 
-    activities = connection.execute("""
-        SELECT * FROM volunteer_activities
-        ORDER BY id DESC
-    """).fetchall()
+    try:
+        activities = connection.execute("""
+            SELECT * FROM volunteer_activities
+            ORDER BY id DESC
+        """).fetchall()
 
-    connection.close()
+        return jsonify([
+            dict(activity) for activity in activities
+        ]), 200
 
-    return jsonify({
-        "activities": [dict(item) for item in activities]
-    }), 200
+    finally:
+        connection.close()
 
 
-# Create a new volunteer activity
+# Create activity
 @admin_bp.route("/activities", methods=["POST"])
 def create_activity():
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     data = request.get_json(silent=True) or {}
 
@@ -163,44 +142,49 @@ def create_activity():
     date = data.get("date", "").strip()
     description = data.get("description", "").strip()
     category = data.get("category", "").strip()
-
-    try:
-        capacity = int(data.get("capacity", 50))
-    except (ValueError, TypeError):
-        return jsonify({"message": "Capacity must be a whole number."}), 400
+    capacity = data.get("capacity", 50)
 
     if not all([title, location, date, description, category]):
-        return jsonify({
-            "message": "Please fill in all activity fields."
-        }), 400
+        return jsonify({"message": "Please fill in all required fields"}), 400
 
-    if capacity < 1:
-        return jsonify({
-            "message": "Capacity must be at least 1."
-        }), 400
+    try:
+        capacity = int(capacity)
+
+        if capacity < 1:
+            raise ValueError()
+
+    except (TypeError, ValueError):
+        return jsonify({"message": "Invalid activity capacity"}), 400
 
     connection = get_db_connection()
 
-    connection.execute("""
-        INSERT INTO volunteer_activities
-        (title, location, date, description, category, capacity)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (title, location, date, description, category, capacity))
+    try:
+        connection.execute("""
+            INSERT INTO volunteer_activities
+            (title, location, date, description, category, capacity)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (title, location, date, description, category, capacity))
 
-    connection.commit()
-    connection.close()
+        connection.commit()
 
-    return jsonify({
-        "message": "Volunteer activity created successfully."
-    }), 201
+        return jsonify({
+            "message": "Activity created successfully"
+        }), 201
+
+    except Exception as error:
+        connection.rollback()
+        print("Create activity error:", error)
+        return jsonify({"message": "Failed to create activity"}), 500
+
+    finally:
+        connection.close()
 
 
-# Update an existing volunteer activity
+# Update activity
 @admin_bp.route("/activities/<int:activity_id>", methods=["PUT"])
 def update_activity(activity_id):
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     data = request.get_json(silent=True) or {}
 
@@ -209,168 +193,167 @@ def update_activity(activity_id):
     date = data.get("date", "").strip()
     description = data.get("description", "").strip()
     category = data.get("category", "").strip()
-
-    try:
-        capacity = int(data.get("capacity", 50))
-    except (ValueError, TypeError):
-        return jsonify({"message": "Capacity must be a whole number."}), 400
+    capacity = data.get("capacity", 50)
 
     if not all([title, location, date, description, category]):
-        return jsonify({
-            "message": "Please fill in all activity fields."
-        }), 400
+        return jsonify({"message": "Please fill in all required fields"}), 400
 
-    if capacity < 1:
-        return jsonify({
-            "message": "Capacity must be at least 1."
-        }), 400
+    try:
+        capacity = int(capacity)
+
+        if capacity < 1:
+            raise ValueError()
+
+    except (TypeError, ValueError):
+        return jsonify({"message": "Invalid activity capacity"}), 400
 
     connection = get_db_connection()
 
-    activity = connection.execute("""
-        SELECT id FROM volunteer_activities
-        WHERE id = ?
-    """, (activity_id,)).fetchone()
+    try:
+        activity = connection.execute("""
+            SELECT id FROM volunteer_activities
+            WHERE id = ?
+        """, (activity_id,)).fetchone()
 
-    if not activity:
-        connection.close()
+        if not activity:
+            return jsonify({"message": "Activity not found"}), 404
+
+        active_count = connection.execute("""
+            SELECT COUNT(*) AS total
+            FROM volunteer_registrations
+            WHERE activity_id = ?
+            AND status IN ('Pending', 'Approved')
+        """, (activity_id,)).fetchone()["total"]
+
+        if capacity < active_count:
+            return jsonify({
+                "message": "Capacity cannot be lower than current registrations"
+            }), 400
+
+        connection.execute("""
+            UPDATE volunteer_activities
+            SET title = ?,
+                location = ?,
+                date = ?,
+                description = ?,
+                category = ?,
+                capacity = ?
+            WHERE id = ?
+        """, (
+            title, location, date,
+            description, category, capacity,
+            activity_id
+        ))
+
+        connection.commit()
+
         return jsonify({
-            "message": "Activity not found."
-        }), 404
+            "message": "Activity updated successfully"
+        }), 200
 
-    current_registrations = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE activity_id = ?
-        AND status IN ('Pending', 'Approved')
-    """, (activity_id,)).fetchone()["total"]
+    except Exception as error:
+        connection.rollback()
+        print("Update activity error:", error)
+        return jsonify({"message": "Failed to update activity"}), 500
 
-    if capacity < current_registrations:
+    finally:
         connection.close()
-        return jsonify({
-            "message": (
-                f"Capacity cannot be less than the "
-                f"{current_registrations} active registrations."
-            )
-        }), 400
-
-    connection.execute("""
-        UPDATE volunteer_activities
-        SET title = ?,
-            location = ?,
-            date = ?,
-            description = ?,
-            category = ?,
-            capacity = ?
-        WHERE id = ?
-    """, (
-        title,
-        location,
-        date,
-        description,
-        category,
-        capacity,
-        activity_id
-    ))
-
-    connection.commit()
-    connection.close()
-
-    return jsonify({
-        "message": "Volunteer activity updated successfully."
-    }), 200
 
 
-# Delete an activity without registrations
+# Delete activity
 @admin_bp.route("/activities/<int:activity_id>", methods=["DELETE"])
 def delete_activity(activity_id):
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     connection = get_db_connection()
 
-    activity = connection.execute("""
-        SELECT id FROM volunteer_activities
-        WHERE id = ?
-    """, (activity_id,)).fetchone()
+    try:
+        activity = connection.execute("""
+            SELECT id FROM volunteer_activities
+            WHERE id = ?
+        """, (activity_id,)).fetchone()
 
-    if not activity:
-        connection.close()
+        if not activity:
+            return jsonify({"message": "Activity not found"}), 404
+
+        registrations = connection.execute("""
+            SELECT COUNT(*) AS total
+            FROM volunteer_registrations
+            WHERE activity_id = ?
+        """, (activity_id,)).fetchone()["total"]
+
+        if registrations > 0:
+            return jsonify({
+                "message": "Cannot delete activity with existing registrations"
+            }), 400
+
+        connection.execute("""
+            DELETE FROM volunteer_activities
+            WHERE id = ?
+        """, (activity_id,))
+
+        connection.commit()
+
         return jsonify({
-            "message": "Activity not found."
-        }), 404
+            "message": "Activity deleted successfully"
+        }), 200
 
-    registrations = connection.execute("""
-        SELECT COUNT(*) AS total
-        FROM volunteer_registrations
-        WHERE activity_id = ?
-    """, (activity_id,)).fetchone()["total"]
+    except Exception as error:
+        connection.rollback()
+        print("Delete activity error:", error)
+        return jsonify({"message": "Failed to delete activity"}), 500
 
-    if registrations > 0:
+    finally:
         connection.close()
-        return jsonify({
-            "message": "This activity has registrations and cannot be deleted."
-        }), 409
-
-    connection.execute("""
-        DELETE FROM volunteer_activities
-        WHERE id = ?
-    """, (activity_id,))
-
-    connection.commit()
-    connection.close()
-
-    return jsonify({
-        "message": "Volunteer activity deleted successfully."
-    }), 200
 
 
-# Approve or reject a volunteer registration
+# Update registration status
 @admin_bp.route("/registrations/<int:registration_id>/status", methods=["POST"])
 def update_registration_status(registration_id):
-
     if not is_admin():
-        return jsonify({"message": "Admin access required."}), 403
+        return jsonify({"message": "Admin access required"}), 403
 
     data = request.get_json(silent=True) or {}
-    status = data.get("status")
+    status = data.get("status", "")
 
     if status not in ["Approved", "Rejected"]:
-        return jsonify({
-            "message": "Invalid registration status."
-        }), 400
+        return jsonify({"message": "Invalid registration status"}), 400
 
     connection = get_db_connection()
 
-    registration = connection.execute("""
-        SELECT id, status
-        FROM volunteer_registrations
-        WHERE id = ?
-    """, (registration_id,)).fetchone()
+    try:
+        registration = connection.execute("""
+            SELECT id, status
+            FROM volunteer_registrations
+            WHERE id = ?
+            FOR UPDATE
+        """, (registration_id,)).fetchone()
 
-    if not registration:
-        connection.close()
+        if not registration:
+            return jsonify({"message": "Registration not found"}), 404
+
+        if registration["status"] != "Pending":
+            return jsonify({
+                "message": "Only pending registrations can be updated"
+            }), 400
+
+        connection.execute("""
+            UPDATE volunteer_registrations
+            SET status = ?
+            WHERE id = ?
+        """, (status, registration_id))
+
+        connection.commit()
+
         return jsonify({
-            "message": "Registration not found."
-        }), 404
+            "message": f"Registration {status.lower()} successfully"
+        }), 200
 
-    if registration["status"] != "Pending":
+    except Exception as error:
+        connection.rollback()
+        print("Update registration error:", error)
+        return jsonify({"message": "Failed to update registration"}), 500
+
+    finally:
         connection.close()
-        return jsonify({
-            "message": "Only pending registrations can be reviewed."
-        }), 400
-
-    connection.execute("""
-        UPDATE volunteer_registrations
-        SET status = ?
-        WHERE id = ?
-    """, (status, registration_id))
-
-    connection.commit()
-    connection.close()
-
-    return jsonify({
-        "message": f"Registration {status.lower()} successfully."
-    }), 200
-

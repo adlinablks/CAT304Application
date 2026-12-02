@@ -5,7 +5,6 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 # Register a new user
 def create_user(full_name, email, phone, role, password):
-
     connection = get_db_connection()
 
     password_hash = generate_password_hash(password)
@@ -20,7 +19,9 @@ def create_user(full_name, email, phone, role, password):
         connection.commit()
         return True
 
-    except Exception:
+    except Exception as error:
+        connection.rollback()
+        print("Create user error:", error)
         return False
 
     finally:
@@ -29,20 +30,20 @@ def create_user(full_name, email, phone, role, password):
 
 # Find user by email
 def get_user_by_email(email):
-
     connection = get_db_connection()
 
-    user = connection.execute(
-        "SELECT * FROM users WHERE email = ?",
-        (email,)
-    ).fetchone()
+    try:
+        user = connection.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (email,)
+        ).fetchone()
 
-    connection.close()
+        return user
 
-    return user
+    finally:
+        connection.close()
 
 
 # Verify password
 def verify_password(password, password_hash):
-
     return check_password_hash(password_hash, password)

@@ -5,85 +5,84 @@ from database.db import get_db_connection
 volunteer_bp = Blueprint("volunteer", __name__)
 
 
-# Get all available volunteer activities with registration counts
+# Get all volunteer activities
 @volunteer_bp.route("/activities", methods=["GET"])
 def get_activities():
-
     connection = get_db_connection()
 
-    activities = connection.execute("""
-        SELECT
-            volunteer_activities.*,
-            (
-                SELECT COUNT(*)
-                FROM volunteer_registrations
-                WHERE volunteer_registrations.activity_id = volunteer_activities.id
-                AND volunteer_registrations.status IN ('Pending', 'Approved')
-            ) AS registration_count
-        FROM volunteer_activities
-        ORDER BY volunteer_activities.id DESC
-    """).fetchall()
+    try:
+        activities = connection.execute("""
+            SELECT
+                a.*,
+                (
+                    SELECT COUNT(*)
+                    FROM volunteer_registrations r
+                    WHERE r.activity_id = a.id
+                    AND r.status IN ('Pending', 'Approved')
+                ) AS registration_count
+            FROM volunteer_activities a
+            ORDER BY a.id DESC
+        """).fetchall()
 
-    connection.close()
+        return jsonify([dict(activity) for activity in activities]), 200
 
-    return jsonify({
-        "activities": [dict(activity) for activity in activities]
-    }), 200
+    finally:
+        connection.close()
 
 
-# Register for a volunteer activity
+# Register for an activity
 @volunteer_bp.route("/register", methods=["POST"])
 def register_activity():
+    user_id = session.get("user_id")
 
-    if "user_id" not in session:
-        return jsonify({"message": "Please log in first."}), 401
+    if not user_id:
+        return jsonify({"message": "Please login first"}), 401
 
     data = request.get_json(silent=True) or {}
     activity_id = data.get("activity_id")
 
     if not activity_id:
-        return jsonify({"message": "Activity ID is required."}), 400
+        return jsonify({"message": "Activity ID is required"}), 400
 
     connection = get_db_connection()
 
     try:
-        # Check whether activity exists
+        connection.execute("BEGIN")
+
         activity = connection.execute("""
             SELECT id, capacity
             FROM volunteer_activities
             WHERE id = ?
+            FOR UPDATE
         """, (activity_id,)).fetchone()
 
         if not activity:
-            return jsonify({"message": "Activity not found."}), 404
+            connection.rollback()
+            return jsonify({"message": "Activity not found"}), 404
 
-        # Check existing registration
         existing = connection.execute("""
             SELECT id, status
             FROM volunteer_registrations
             WHERE user_id = ? AND activity_id = ?
-        """, (session["user_id"], activity_id)).fetchone()
+        """, (user_id, activity_id)).fetchone()
 
         if existing and existing["status"] != "Cancelled":
+            connection.rollback()
             return jsonify({
-                "message": "You have already registered for this activity."
+                "message": "You have already registered for this activity"
             }), 409
 
-        # Count active registrations
-        current_count = connection.execute("""
+        count = connection.execute("""
             SELECT COUNT(*) AS total
             FROM volunteer_registrations
             WHERE activity_id = ?
             AND status IN ('Pending', 'Approved')
         """, (activity_id,)).fetchone()["total"]
 
-        # Check capacity
-        if current_count >= activity["capacity"]:
-            return jsonify({
-                "message": "Sorry, this activity has reached its maximum capacity."
-            }), 409
+        if count >= activity["capacity"]:
+            connection.rollback()
+            return jsonify({"message": "Activity is full"}), 400
 
-        # Restore cancelled registration or create a new one
         if existing:
             connection.execute("""
                 UPDATE volunteer_registrations
@@ -91,99 +90,102 @@ def register_activity():
                     registered_at = CURRENT_TIMESTAMP
                 WHERE id = ?
             """, (existing["id"],))
-
-            connection.commit()
-
-            return jsonify({
-                "message": "Registration submitted again successfully."
-            }), 200
-
-        connection.execute("""
-            INSERT INTO volunteer_registrations
-            (user_id, activity_id)
-            VALUES (?, ?)
-        """, (session["user_id"], activity_id))
+        else:
+            connection.execute("""
+                INSERT INTO volunteer_registrations
+                (user_id, activity_id, status)
+                VALUES (?, ?, 'Pending')
+            """, (user_id, activity_id))
 
         connection.commit()
 
         return jsonify({
-            "message": "Successfully registered for the activity."
+            "message": "Successfully registered for activity"
         }), 201
+
+    except Exception as error:
+        connection.rollback()
+        print("Registration error:", error)
+        return jsonify({"message": "Registration failed"}), 500
 
     finally:
         connection.close()
 
 
-# Cancel a pending registration
+# Cancel a registration
 @volunteer_bp.route("/cancel/<int:registration_id>", methods=["POST"])
 def cancel_registration(registration_id):
+    user_id = session.get("user_id")
 
-    if "user_id" not in session:
-        return jsonify({"message": "Please log in first."}), 401
+    if not user_id:
+        return jsonify({"message": "Please login first"}), 401
 
     connection = get_db_connection()
 
     try:
-        registration = connection.execute("""
-            SELECT id, status
-            FROM volunteer_registrations
-            WHERE id = ? AND user_id = ?
-        """, (registration_id, session["user_id"])).fetchone()
-
-        if not registration:
-            return jsonify({
-                "message": "Registration not found."
-            }), 404
-
-        if registration["status"] != "Pending":
-            return jsonify({
-                "message": "Only pending registrations can be cancelled."
-            }), 403
-
-        connection.execute("""
+        result = connection.execute("""
             UPDATE volunteer_registrations
             SET status = 'Cancelled'
             WHERE id = ?
-        """, (registration_id,))
+            AND user_id = ?
+            AND status = 'Pending'
+            RETURNING id
+        """, (registration_id, user_id)).fetchone()
+
+        if not result:
+            connection.rollback()
+            return jsonify({
+                "message": "Registration not found or cannot be cancelled"
+            }), 404
 
         connection.commit()
 
         return jsonify({
-            "message": "Registration cancelled successfully."
+            "message": "Registration cancelled successfully"
         }), 200
+
+    except Exception as error:
+        connection.rollback()
+        print("Cancellation error:", error)
+        return jsonify({"message": "Cancellation failed"}), 500
 
     finally:
         connection.close()
 
 
-# Get registrations belonging to the logged-in user
+# Get logged-in user's registrations
 @volunteer_bp.route("/my-registrations", methods=["GET"])
-def get_my_registrations():
+def my_registrations():
+    user_id = session.get("user_id")
 
-    if "user_id" not in session:
-        return jsonify({"message": "Please log in first."}), 401
+    if not user_id:
+        return jsonify({"message": "Please login first"}), 401
 
     connection = get_db_connection()
 
-    registrations = connection.execute("""
-        SELECT
-            volunteer_registrations.id,
-            volunteer_registrations.activity_id,
-            volunteer_registrations.status,
-            volunteer_registrations.registered_at,
-            volunteer_activities.title,
-            volunteer_activities.location,
-            volunteer_activities.date,
-            volunteer_activities.category
-        FROM volunteer_registrations
-        JOIN volunteer_activities
-        ON volunteer_registrations.activity_id = volunteer_activities.id
-        WHERE volunteer_registrations.user_id = ?
-        ORDER BY volunteer_registrations.registered_at DESC
-    """, (session["user_id"],)).fetchall()
+    try:
+        registrations = connection.execute("""
+            SELECT
+                r.id AS registration_id,
+                r.status,
+                r.registered_at,
+                a.id AS activity_id,
+                a.title,
+                a.location,
+                a.date,
+                a.description,
+                a.category,
+                a.capacity
+            FROM volunteer_registrations r
+            JOIN volunteer_activities a
+                ON r.activity_id = a.id
+            WHERE r.user_id = ?
+            ORDER BY r.registered_at DESC
+        """, (user_id,)).fetchall()
 
-    connection.close()
+        return jsonify([
+            dict(registration) for registration in registrations
+        ]), 200
 
-    return jsonify({
-        "registrations": [dict(item) for item in registrations]
-    }), 200
+    finally:
+        connection.close()
