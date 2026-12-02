@@ -1,9 +1,15 @@
+import sys
+from pathlib import Path
+
+# Allow backend to access the machine_learning folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flask import Flask
 from flask_cors import CORS
 
 from database.db import init_db
 from routes.auth_routes import auth_bp
+from routes.flood_routes import flood_bp
 
 app = Flask(__name__)
 
@@ -29,6 +35,7 @@ init_db()
 
 # Register authentication routes
 app.register_blueprint(auth_bp, url_prefix="/api/auth")
+app.register_blueprint(flood_bp, url_prefix="/api/flood")
 
 
 @app.route("/")
