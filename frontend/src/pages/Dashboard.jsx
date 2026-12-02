@@ -1,0 +1,172 @@
+
+function Dashboard({ user, onLogout }) {
+  const modules = [
+    {
+      icon: "🌧️",
+      title: "Flood Monitoring",
+      description:
+        "Monitor water levels, receive flood alerts and stay informed about potential flood risks.",
+      number: "01"
+    },
+    {
+      icon: "🔧",
+      title: "Infrastructure Maintenance",
+      description:
+        "Submit maintenance requests and report water infrastructure problems with photos.",
+      number: "02"
+    },
+    {
+      icon: "💧",
+      title: "Clean Water Centres",
+      description:
+        "Find clean water distribution centres and access important water supply information.",
+      number: "03"
+    },
+    {
+      icon: "🤝",
+      title: "Volunteer Registration",
+      description:
+        "Join community response activities and register to support flood-affected communities.",
+      number: "04"
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-kwift-cream">
+
+      {/* Navigation Bar */}
+      <header className="bg-white border-b border-kwift-border">
+        <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+
+          <div>
+            <h1 className="text-3xl font-bold text-kwift-black">
+              KWIFT<span className="text-kwift-yellow">.</span>
+            </h1>
+
+            <p className="text-xs text-kwift-grey mt-1">
+              Kuching Water Infrastructure & Flood Tracking
+            </p>
+          </div>
+
+          <button
+            onClick={onLogout}
+            className="bg-kwift-black text-white px-5 py-2 rounded-lg hover:opacity-80 transition"
+          >
+            Logout
+          </button>
+
+        </div>
+      </header>
+
+      {/* Main Dashboard */}
+      <main className="max-w-7xl mx-auto px-6 py-12">
+
+        {/* Welcome Section */}
+        <section className="mb-10">
+          <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
+            User Dashboard
+          </p>
+
+          <h2 className="text-3xl md:text-4xl font-bold text-kwift-black mt-3">
+            Welcome, {user.full_name}!
+          </h2>
+
+          <p className="text-kwift-grey mt-3 max-w-2xl">
+            Welcome to KWIFT. Access flood monitoring, infrastructure
+            maintenance, clean water information and community volunteering
+            services in one place.
+          </p>
+        </section>
+
+        {/* Account Information */}
+        <section className="bg-white border border-kwift-border rounded-xl p-6 mb-10">
+          <h3 className="text-lg font-bold text-kwift-black">
+            Account Information
+          </h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-5">
+
+            <div>
+              <p className="text-sm text-kwift-grey">Full Name</p>
+              <p className="font-medium mt-1">{user.full_name}</p>
+            </div>
+
+            <div>
+              <p className="text-sm text-kwift-grey">Email Address</p>
+              <p className="font-medium mt-1">{user.email}</p>
+            </div>
+
+            <div>
+              <p className="text-sm text-kwift-grey">Account Type</p>
+              <p className="font-medium mt-1">
+                {user.role === "general_user"
+                  ? "General User"
+                  : user.role === "volunteer"
+                  ? "Volunteer"
+                  : user.role}
+              </p>
+            </div>
+
+          </div>
+        </section>
+
+        {/* KWIFT Modules */}
+        <section>
+          <div className="mb-6">
+            <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
+              Explore KWIFT
+            </p>
+
+            <h3 className="text-2xl font-bold text-kwift-black mt-2">
+              Our Main Services
+            </h3>
+
+            <p className="text-kwift-grey mt-2">
+              Explore the four main services provided by KWIFT.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            {modules.map((module) => (
+              <div
+                key={module.number}
+                className="bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition"
+              >
+                <div className="flex justify-between items-start">
+
+                  <div className="text-4xl">
+                    {module.icon}
+                  </div>
+
+                  <span className="text-sm font-bold text-kwift-yellow">
+                    {module.number}
+                  </span>
+
+                </div>
+
+                <h4 className="text-xl font-bold text-kwift-black mt-5">
+                  {module.title}
+                </h4>
+
+                <p className="text-sm text-kwift-grey mt-3 leading-6">
+                  {module.description}
+                </p>
+
+              </div>
+            ))}
+
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="text-center text-xs text-kwift-grey mt-16 pb-6">
+          © 2026 KWIFT | Sarawak, Malaysia
+        </footer>
+
+      </main>
+    </div>
+  );
+}
+
+export default Dashboard;

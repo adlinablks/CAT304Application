@@ -1,0 +1,89 @@
+
+import { useState, useEffect } from "react";
+
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Dashboard from "./pages/Dashboard";
+
+const API_URL = "http://localhost:5000/api/auth";
+
+function App() {
+  const [currentPage, setCurrentPage] = useState("login");
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  // Check whether the user is already logged in
+  useEffect(() => {
+    fetch(`${API_URL}/me`, {
+      credentials: "include"
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          return null;
+        }
+
+        const data = await response.json();
+        return data.user;
+      })
+      .then((userData) => {
+        if (userData) {
+          setUser(userData);
+        }
+      })
+      .catch(() => {
+        console.log("No active login session.");
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
+  }, []);
+
+  // Handle logout
+  async function handleLogout() {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: "POST",
+        credentials: "include"
+      });
+
+      setUser(null);
+      setCurrentPage("login");
+
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  }
+
+  // Loading screen
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-kwift-cream flex items-center justify-center">
+        <p className="text-kwift-grey">Loading KWIFT...</p>
+      </div>
+    );
+  }
+
+  // Login and registration pages
+  if (!user) {
+    return currentPage === "login" ? (
+      <Login
+        onRegisterClick={() => setCurrentPage("register")}
+        onLoginSuccess={(userData) => setUser(userData)}
+      />
+    ) : (
+      <Register
+        onLoginClick={() => setCurrentPage("login")}
+      />
+    );
+  }
+
+  // KWIFT Dashboard after login
+  return (
+    <Dashboard
+      user={user}
+      onLogout={handleLogout}
+    />
+  );
+}
+
+export default App;
