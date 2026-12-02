@@ -13,7 +13,6 @@ function VolunteerCorner({ user, onBack }) {
     loadData();
   }, []);
 
-  // Load activities and registrations
   async function loadData() {
     try {
       const activityResponse = await fetch(
@@ -24,7 +23,7 @@ function VolunteerCorner({ user, onBack }) {
       const activityData = await activityResponse.json();
 
       if (activityResponse.ok) {
-        setActivities(activityData.activities);
+        setActivities(activityData.activities || []);
       }
 
       const registrationResponse = await fetch(
@@ -35,9 +34,8 @@ function VolunteerCorner({ user, onBack }) {
       const registrationData = await registrationResponse.json();
 
       if (registrationResponse.ok) {
-        setRegistrations(registrationData.registrations);
+        setRegistrations(registrationData.registrations || []);
       }
-
     } catch (error) {
       console.error("Failed to load volunteer data:", error);
       setMessage("Unable to connect to the server.");
@@ -46,7 +44,6 @@ function VolunteerCorner({ user, onBack }) {
     }
   }
 
-  // Register for an activity
   async function joinActivity(activityId) {
     try {
       const response = await fetch(`${API_URL}/register`, {
@@ -61,20 +58,17 @@ function VolunteerCorner({ user, onBack }) {
       });
 
       const data = await response.json();
-
       setMessage(data.message);
 
       if (response.ok) {
         await loadData();
       }
-
     } catch (error) {
       console.error("Registration failed:", error);
       setMessage("Unable to register. Please try again.");
     }
   }
 
-  // Cancel a pending registration
   async function cancelRegistration(registrationId) {
     try {
       const response = await fetch(
@@ -86,20 +80,17 @@ function VolunteerCorner({ user, onBack }) {
       );
 
       const data = await response.json();
-
       setMessage(data.message);
 
       if (response.ok) {
         await loadData();
       }
-
     } catch (error) {
       console.error("Cancellation failed:", error);
       setMessage("Unable to cancel registration. Please try again.");
     }
   }
 
-  // Check whether the user is registered
   function isRegistered(activityId) {
     return registrations.some(
       (registration) =>
@@ -108,7 +99,6 @@ function VolunteerCorner({ user, onBack }) {
     );
   }
 
-  // Get the user's registration for an activity
   function getRegistration(activityId) {
     return registrations.find(
       (registration) =>
@@ -117,18 +107,14 @@ function VolunteerCorner({ user, onBack }) {
     );
   }
 
-  // Status badge styling
   function getStatusStyle(status) {
     switch (status) {
       case "Approved":
         return "bg-green-100 text-green-700";
-
       case "Rejected":
         return "bg-red-100 text-red-700";
-
       case "Cancelled":
         return "bg-gray-200 text-gray-600";
-
       default:
         return "bg-yellow-100 text-yellow-800";
     }
@@ -144,15 +130,11 @@ function VolunteerCorner({ user, onBack }) {
 
   return (
     <div className="min-h-screen bg-kwift-cream">
-
-      {/* Header */}
       <header className="bg-kwift-black text-white px-8 py-5">
         <div className="max-w-6xl mx-auto flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold">KWIFT</h1>
-            <p className="text-sm text-gray-300">
-              Volunteer Corner
-            </p>
+            <p className="text-sm text-gray-300">Volunteer Corner</p>
           </div>
 
           <button
@@ -165,8 +147,6 @@ function VolunteerCorner({ user, onBack }) {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-10">
-
-        {/* Welcome */}
         <section className="mb-10">
           <p className="text-kwift-grey text-sm">
             Welcome, {user.full_name}
@@ -182,14 +162,12 @@ function VolunteerCorner({ user, onBack }) {
           </p>
         </section>
 
-        {/* Message */}
         {message && (
           <div className="bg-white border border-kwift-border rounded-lg p-4 mb-6">
             {message}
           </div>
         )}
 
-        {/* Available Activities */}
         <section className="mb-12">
           <h3 className="text-xl font-bold mb-5">
             Available Activities
@@ -201,10 +179,14 @@ function VolunteerCorner({ user, onBack }) {
             </p>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-
               {activities.map((activity) => {
                 const registered = isRegistered(activity.id);
                 const userRegistration = getRegistration(activity.id);
+
+                const capacity = Number(activity.capacity ?? 50);
+                const activeCount = Number(activity.registration_count ?? 0);
+                const availableSpots = Math.max(0, capacity - activeCount);
+                const isFull = availableSpots === 0;
 
                 return (
                   <div
@@ -228,17 +210,32 @@ function VolunteerCorner({ user, onBack }) {
                       <p>📅 {activity.date}</p>
                     </div>
 
-                    {/* Registration Count */}
-                    <div className="mt-5 bg-kwift-cream rounded-lg p-3">
+                    <div className="mt-5 bg-kwift-cream rounded-lg p-4 space-y-2">
                       <p className="text-sm text-kwift-grey">
-                        <span className="font-bold text-kwift-black">
-                          {activity.registration_count ?? 0}
-                        </span>{" "}
-                        active registrations
+                        Active registrations:
+                        <span className="font-bold text-kwift-black ml-1">
+                          {activeCount}
+                        </span>
                       </p>
+
+                      <p className="text-sm text-kwift-grey">
+                        Maximum volunteers:
+                        <span className="font-bold text-kwift-black ml-1">
+                          {capacity}
+                        </span>
+                      </p>
+
+                      <div className="border-t border-kwift-border pt-2">
+                        <p className={`text-sm font-bold ${
+                          isFull ? "text-red-600" : "text-green-700"
+                        }`}>
+                          {isFull
+                            ? "Activity Full"
+                            : `${availableSpots} spots available`}
+                        </p>
+                      </div>
                     </div>
 
-                    {/* Registration Status */}
                     {registered && userRegistration && (
                       <div className="mt-4">
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(userRegistration.status)}`}>
@@ -249,24 +246,26 @@ function VolunteerCorner({ user, onBack }) {
 
                     <button
                       onClick={() => joinActivity(activity.id)}
-                      disabled={registered}
+                      disabled={registered || isFull}
                       className={`w-full mt-5 py-3 rounded-lg font-semibold ${
-                        registered
+                        registered || isFull
                           ? "bg-gray-200 text-gray-500 cursor-not-allowed"
                           : "bg-kwift-yellow text-kwift-black hover:opacity-90"
                       }`}
                     >
-                      {registered ? "Registered" : "Join Activity"}
+                      {registered
+                        ? "Registered"
+                        : isFull
+                        ? "Activity Full"
+                        : "Join Activity"}
                     </button>
                   </div>
                 );
               })}
-
             </div>
           )}
         </section>
 
-        {/* My Registrations */}
         <section>
           <h3 className="text-xl font-bold mb-5">
             My Registrations
@@ -280,7 +279,6 @@ function VolunteerCorner({ user, onBack }) {
             </div>
           ) : (
             <div className="space-y-4">
-
               {registrations.map((registration) => (
                 <div
                   key={registration.id}
@@ -320,14 +318,11 @@ function VolunteerCorner({ user, onBack }) {
                       Registration Approved
                     </span>
                   )}
-
                 </div>
               ))}
-
             </div>
           )}
         </section>
-
       </main>
     </div>
   );
