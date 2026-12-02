@@ -10,6 +10,7 @@ node_modules/
 dist/
 
 # Database
+*.db
 backend/database/*.db
 
 # Environment variables
