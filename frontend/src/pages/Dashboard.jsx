@@ -1,5 +1,5 @@
 
-function Dashboard({ user, onLogout }) {
+function Dashboard({ user, onLogout, onVolunteerClick }) {
   const modules = [
     {
       icon: "🌧️",
@@ -131,7 +131,14 @@ function Dashboard({ user, onLogout }) {
             {modules.map((module) => (
               <div
                 key={module.number}
-                className="bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition"
+                onClick={
+                  module.number === "04"
+                    ? onVolunteerClick
+                    : undefined
+                }
+                className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
+                  module.number === "04" ? "cursor-pointer" : ""
+                }`}
               >
                 <div className="flex justify-between items-start">
 
@@ -152,6 +159,12 @@ function Dashboard({ user, onLogout }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+
+                {module.number === "04" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Explore Activities →
+                  </p>
+                )}
 
               </div>
             ))}
