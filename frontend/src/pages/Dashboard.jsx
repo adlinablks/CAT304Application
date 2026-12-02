@@ -1,5 +1,20 @@
+import { useState } from "react";
+import InfrastructureReport from "./InfrastructureReport";
 
 function Dashboard({ user, onLogout }) {
+
+    const [activeModule, setActiveModule] = useState(null);
+
+  if (activeModule === "02") {
+    return (
+      <InfrastructureReport
+        user={user}
+        onBack={() => setActiveModule(null)}
+        onLogout={onLogout}
+      />
+    );
+  }
+  
   const modules = [
     {
       icon: "🌧️",
@@ -152,6 +167,12 @@ function Dashboard({ user, onLogout }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+                {module.number === "02" && ( <button onClick={() => setActiveModule("02")}
+    className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg mt-5 hover:opacity-80 transition"
+  >
+    Open Module →
+  </button>
+)}
 
               </div>
             ))}
