@@ -1,3 +1,5 @@
+from machine_learning.live_prediction import get_live_prediction
+from urllib.error import URLError
 from flask import Blueprint, request, jsonify
 from machine_learning.predict_risk import predict_risk
 import math
@@ -69,3 +71,37 @@ def flood_prediction():
         return jsonify({
             "error": str(error)
         }), 400
+
+# Automatically generate updated flood risk prediction
+@flood_bp.route("/live", methods=["GET"])
+def live_flood_prediction():
+
+    try:
+
+        result = get_live_prediction()
+
+        return jsonify(result), 200
+
+    except FileNotFoundError:
+
+        return jsonify({
+            "error": "Trained model file not found"
+        }), 503
+
+    except (URLError, TimeoutError):
+
+        return jsonify({
+            "error": "Unable to retrieve weather data. Please try again."
+        }), 503
+
+    except (ValueError, KeyError):
+
+        return jsonify({
+            "error": "Weather data is incomplete or invalid"
+        }), 502
+
+    except Exception:
+
+        return jsonify({
+            "error": "Unable to generate flood risk prediction"
+        }), 500
