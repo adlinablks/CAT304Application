@@ -1,13 +1,12 @@
-
+import sys
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
 
-from database.db import init_db
-from routes.auth_routes import auth_bp
-from routes.volunteer_routes import volunteer_bp
-from routes.admin_routes import admin_bp
+# Allow backend to access the machine_learning folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Load environment variables
 BASE_DIR = os.path.dirname(
@@ -19,6 +18,12 @@ load_dotenv(
     override=True
 )
 
+# Import database and routes
+from database.db import init_db
+from routes.auth_routes import auth_bp
+from routes.flood_routes import flood_bp
+from routes.volunteer_routes import volunteer_bp
+from routes.admin_routes import admin_bp
 app = Flask(__name__)
 
 app.config["SECRET_KEY"] = os.environ.get(
@@ -40,9 +45,9 @@ init_db()
 
 # Register routes
 app.register_blueprint(auth_bp, url_prefix="/api/auth")
+app.register_blueprint(flood_bp, url_prefix="/api/flood")
 app.register_blueprint(volunteer_bp, url_prefix="/api/volunteer")
 app.register_blueprint(admin_bp, url_prefix="/api/admin")
-
 
 @app.route("/")
 def home():

@@ -1,5 +1,16 @@
+import { useState } from "react";
+import FloodPrediction from "./FloodPrediction";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
+  const [activeModule, setActiveModule] = useState(null);
+
+  if (activeModule === "flood") {
+    return (
+      <FloodPrediction
+        onBack={() => setActiveModule(null)}
+      />
+    );
+  }
   const modules = [
     {
       icon: "🌧️",
@@ -159,6 +170,14 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+                {module.number === "01" && (
+                  <button
+                    onClick={() => setActiveModule("flood")}
+                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
+                  >     
+                    View Flood Prediction →
+                  </button>
+                )}
 
                 {module.number === "04" && (
                   <p className="text-sm font-semibold text-kwift-red mt-5">
