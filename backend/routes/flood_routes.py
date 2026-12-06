@@ -1,3 +1,5 @@
+from machine_learning.dataset_manager import save_candidate_dataset
+from werkzeug.utils import secure_filename
 from machine_learning.dataset_validator import validate_dataset
 from werkzeug.exceptions import RequestEntityTooLarge
 from tempfile import TemporaryDirectory
@@ -187,9 +189,19 @@ def flood_model_status():
             "error": "Unable to retrieve model status"
         }), 500
 
-# Upload and validate historical dataset
-@flood_bp.route("/upload-dataset", methods=["POST"])
-def upload_dataset():
+
+# Upload, validate and optionally save historical dataset
+@flood_bp.route(
+    "/upload-dataset",
+    methods=["POST"],
+    defaults={"save_candidate": False}
+)
+@flood_bp.route(
+    "/save-dataset",
+    methods=["POST"],
+    defaults={"save_candidate": True}
+)
+def upload_dataset(save_candidate):
 
     try:
 
@@ -199,10 +211,23 @@ def upload_dataset():
         if access_error is not None:
             return access_error
 
+        # Protect persistent storage operations
+        if save_candidate:
+
+            allowed_origins = [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173"
+            ]
+
+            if request.headers.get("Origin") not in allowed_origins:
+                return jsonify({
+                    "error": "Request origin not allowed"
+                }), 403
+
         # Limit request size to 10 MiB
         request.max_content_length = 10 * 1024 * 1024
 
-        # Check whether a file was uploaded
+        # Check uploaded file
         if "file" not in request.files:
             return jsonify({
                 "error": "No dataset file uploaded"
@@ -210,38 +235,50 @@ def upload_dataset():
 
         uploaded_file = request.files["file"]
 
-        # Check filename
         if not uploaded_file.filename:
             return jsonify({
                 "error": "Please select a dataset file"
             }), 400
 
-        # Accept CSV files only
         if not uploaded_file.filename.lower().endswith(".csv"):
             return jsonify({
                 "error": "Only CSV files are accepted"
             }), 400
 
-        # Save uploaded file temporarily
+        # Sanitize filename
+        filename = secure_filename(uploaded_file.filename)
+
+        if not filename.lower().endswith(".csv"):
+            filename = "dataset.csv"
+
+        # Temporarily store uploaded file
         with TemporaryDirectory() as temp_dir:
 
-            file_path = Path(temp_dir) / "candidate.csv"
+            file_path = Path(temp_dir) / filename
 
             uploaded_file.save(file_path)
 
-            # Validate dataset
+            # Save as candidate dataset
+            if save_candidate:
+
+                result = save_candidate_dataset(file_path)
+
+                if not result["saved"]:
+                    return jsonify(result), 400
+
+                return jsonify(result), 201
+
+            # Otherwise, only validate dataset
             result = validate_dataset(file_path)
 
             result["filename"] = uploaded_file.filename
 
-        # Reject invalid dataset
         if not result["valid"]:
             return jsonify({
                 "message": "Dataset validation failed",
                 "validation": result
             }), 400
 
-        # Return successful validation
         return jsonify({
             "message": "Dataset validation successful",
             "validation": result,
