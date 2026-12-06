@@ -128,39 +128,40 @@ function DatasetUpload() {
           onChange={handleFileChange}
           disabled={uploading}
           aria-label="Select CSV dataset"
-          className="block w-full text-sm"
+          className="block w-full text-sm text-kwift-grey
+          file:mr-4 file:py-2.5 file:px-5
+          file:rounded-lg file:border-0
+          file:bg-kwift-black file:text-white
+          file:font-semibold file:cursor-pointer
+          hover:file:opacity-80"
         />
 
         <p className="text-xs text-kwift-grey mt-3">
           CSV files only. Maximum request size: 10 MiB.
         </p>
 
-        {file && (
-          <div className="bg-gray-100 rounded-lg p-3 mt-4 break-all">
-
-            <p className="font-semibold text-sm">
-              {file.name}
-            </p>
-
-            <p className="text-xs text-kwift-grey mt-1">
-              {(file.size / (1024 * 1024)).toFixed(2)} MiB
-            </p>
-
-          </div>
-        )}
-
       </div>
 
-      {/* Upload Button */}
-      <button
-        onClick={handleUpload}
-        disabled={!file || uploading}
-        className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:opacity-80 transition disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {uploading
-          ? "Validating Dataset..."
-          : "Upload & Validate Dataset"}
-      </button>
+         {/* Upload and Save Buttons */}
+        <div className="flex flex-wrap gap-3 mt-5">
+
+        <button
+            onClick={() => handleUpload(false)}
+            disabled={!file || uploading}
+            className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:opacity-80 transition disabled:opacity-50 disabled:cursor-not-allowed"
+         >
+        {uploading ? "Processing..." : "Upload & Validate Dataset"}
+        </button>
+
+        <button
+            onClick={() => handleUpload(true)}
+            disabled={!file || uploading || !validation?.valid || !!savedCandidate}
+            className="bg-kwift-black text-white font-semibold px-5 py-3 rounded-lg hover:opacity-80 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+        {savedCandidate ? "Candidate Saved" : "Save as Candidate"}
+     </button>
+
+</div>
 
       {/* Error Message */}
       {error && (

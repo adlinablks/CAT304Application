@@ -1,0 +1,20 @@
+{
+    "version_id": "DS-4f56607d0a714735875c0286fece7ec1",
+    "original_filename": "malaysia_flood_master.csv",
+    "uploaded_at": "2026-12-06T09:33:27.214446+00:00",
+    "status": "Candidate",
+    "file_size_bytes": 5502246,
+    "sha256": "f951e659ccad58cdda74962acd07fa6ae32628f9f66c55278a271ce61d52a172",
+    "validation": {
+        "valid": true,
+        "filename": "malaysia_flood_master.csv",
+        "total_records": 47367,
+        "kuching_records": 5921,
+        "missing_values": 0,
+        "invalid_dates": 0,
+        "duplicate_dates": 0,
+        "start_date": "2010-01-14",
+        "end_date": "2026-03-31",
+        "errors": []
+    }
+}
