@@ -1,3 +1,7 @@
+from machine_learning.dataset_validator import validate_dataset
+from werkzeug.exceptions import RequestEntityTooLarge
+from tempfile import TemporaryDirectory
+from pathlib import Path
 from machine_learning.live_prediction import get_live_prediction
 from urllib.error import URLError
 from flask import Blueprint, request, jsonify, session, current_app
@@ -181,4 +185,81 @@ def flood_model_status():
 
         return jsonify({
             "error": "Unable to retrieve model status"
+        }), 500
+
+# Upload and validate historical dataset
+@flood_bp.route("/upload-dataset", methods=["POST"])
+def upload_dataset():
+
+    try:
+
+        # Verify administrator permission
+        access_error = check_admin_access()
+
+        if access_error is not None:
+            return access_error
+
+        # Limit request size to 10 MiB
+        request.max_content_length = 10 * 1024 * 1024
+
+        # Check whether a file was uploaded
+        if "file" not in request.files:
+            return jsonify({
+                "error": "No dataset file uploaded"
+            }), 400
+
+        uploaded_file = request.files["file"]
+
+        # Check filename
+        if not uploaded_file.filename:
+            return jsonify({
+                "error": "Please select a dataset file"
+            }), 400
+
+        # Accept CSV files only
+        if not uploaded_file.filename.lower().endswith(".csv"):
+            return jsonify({
+                "error": "Only CSV files are accepted"
+            }), 400
+
+        # Save uploaded file temporarily
+        with TemporaryDirectory() as temp_dir:
+
+            file_path = Path(temp_dir) / "candidate.csv"
+
+            uploaded_file.save(file_path)
+
+            # Validate dataset
+            result = validate_dataset(file_path)
+
+            result["filename"] = uploaded_file.filename
+
+        # Reject invalid dataset
+        if not result["valid"]:
+            return jsonify({
+                "message": "Dataset validation failed",
+                "validation": result
+            }), 400
+
+        # Return successful validation
+        return jsonify({
+            "message": "Dataset validation successful",
+            "validation": result,
+            "saved": False
+        }), 200
+
+    except RequestEntityTooLarge:
+
+        return jsonify({
+            "error": "Upload exceeds the 10 MiB request limit"
+        }), 413
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Dataset upload failed"
+        )
+
+        return jsonify({
+            "error": "Unable to process uploaded dataset"
         }), 500

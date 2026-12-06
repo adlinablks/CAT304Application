@@ -1,3 +1,4 @@
+from io import BytesIO
 import sys
 import sqlite3
 
@@ -101,6 +102,85 @@ with patch(
         print("Model:", data["model_name"])
         print("Model status:", data["status"])
         print("Accuracy:", data["metrics"]["accuracy"])
+        print("PASSED")
+
+                # Test 4: Upload without administrator permission
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+
+        response = client.post("/api/flood/upload-dataset")
+
+        print("\nTest 4: Unauthorized dataset upload")
+        print("Status:", response.status_code)
+
+        assert response.status_code == 403
+        print("PASSED")
+
+        # Switch to administrator test account
+        with client.session_transaction() as session:
+            session["user_id"] = 2
+
+        # Test 5: Missing file
+        response = client.post("/api/flood/upload-dataset")
+
+        print("\nTest 5: Missing dataset file")
+        print("Status:", response.status_code)
+
+        assert response.status_code == 400
+        print("PASSED")
+
+        # Test 6: Invalid CSV dataset
+        response = client.post(
+            "/api/flood/upload-dataset",
+            data={
+                "file": (
+                    BytesIO(b"InvalidColumn\n123\n"),
+                    "invalid.csv"
+                )
+            },
+            content_type="multipart/form-data"
+        )
+
+        print("\nTest 6: Invalid dataset")
+        print("Status:", response.status_code)
+
+        assert response.status_code == 400
+        print("PASSED")
+
+        # Test 7: Valid CSV dataset
+        dataset_path = (
+            Path(__file__).resolve().parents[1]
+            / "machine_learning"
+            / "data"
+            / "malaysia_flood_master.csv"
+        )
+
+        with open(dataset_path, "rb") as dataset_file:
+
+            response = client.post(
+                "/api/flood/upload-dataset",
+                data={
+                    "file": (
+                        dataset_file,
+                        "malaysia_flood_master.csv"
+                    )
+                },
+                content_type="multipart/form-data"
+            )
+
+        print("\nTest 7: Valid dataset upload")
+        print("Status:", response.status_code)
+
+        assert response.status_code == 200
+
+        result = response.get_json()
+
+        assert result["validation"]["valid"] is True
+        assert result["saved"] is False
+
+        print("Validation:", result["validation"]["valid"])
+        print("Kuching records:",
+              result["validation"]["kuching_records"])
         print("PASSED")
 
 print("\nAll administrator API tests passed!")
