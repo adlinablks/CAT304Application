@@ -1,7 +1,7 @@
 import { useState } from "react";
 import FloodPrediction from "./FloodPrediction";
 
-function Dashboard({ user, onLogout }) {
+function Dashboard({ user, onLogout, onVolunteerClick }) {
   const [activeModule, setActiveModule] = useState(null);
 
   if (activeModule === "flood") {
@@ -11,7 +11,6 @@ function Dashboard({ user, onLogout }) {
       />
     );
   }
-
   const modules = [
     {
       icon: "🌧️",
@@ -143,7 +142,14 @@ function Dashboard({ user, onLogout }) {
             {modules.map((module) => (
               <div
                 key={module.number}
-                className="bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition"
+                onClick={
+                  module.number === "04"
+                    ? onVolunteerClick
+                    : undefined
+                }
+                className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
+                  module.number === "04" ? "cursor-pointer" : ""
+                }`}
               >
                 <div className="flex justify-between items-start">
 
@@ -171,6 +177,12 @@ function Dashboard({ user, onLogout }) {
                   >     
                     View Flood Prediction →
                   </button>
+                )}
+
+                {module.number === "04" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Explore Activities →
+                  </p>
                 )}
 
               </div>
