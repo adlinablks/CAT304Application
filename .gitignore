@@ -23,3 +23,6 @@ backend/reset_password.py
 # Editor and system files
 .vscode/
 .DS_Store
+
+# Uploaded candidate flood datasets
+/machine_learning/data/candidates/
