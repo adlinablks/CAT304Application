@@ -14,7 +14,10 @@ sys.path.insert(
 )
 
 from routes.flood_routes import flood_bp
-from machine_learning.dataset_manager import save_candidate_dataset
+from machine_learning.dataset_manager import (
+    save_candidate_dataset,
+    list_candidate_datasets
+)
 
 # Create an isolated test application
 app = Flask(__name__)
@@ -285,6 +288,81 @@ with patch(
 
                 print("Version ID:", version_id)
                 print("Dataset status:", result["metadata"]["status"])
+                print("PASSED")
+
+                        # Test 12: Unauthorized dataset listing
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+
+        response = client.get("/api/flood/datasets")
+
+        print("\nTest 12: Unauthorized dataset listing")
+        print("Status:", response.status_code)
+
+        assert response.status_code == 403
+        print("PASSED")
+
+        # Switch to administrator
+        with client.session_transaction() as session:
+            session["user_id"] = 2
+
+        with TemporaryDirectory() as test_dir:
+
+            with patch(
+                "routes.flood_routes.list_candidate_datasets",
+                side_effect=partial(
+                    list_candidate_datasets,
+                    storage_dir=test_dir
+                )
+            ):
+
+                # Test 13: Empty dataset storage
+                response = client.get("/api/flood/datasets")
+
+                print("\nTest 13: Empty dataset storage")
+                print("Status:", response.status_code)
+
+                assert response.status_code == 200
+
+                data = response.get_json()
+
+                assert data["total_datasets"] == 0
+                assert data["datasets"] == []
+
+                print("PASSED")
+
+                # Create candidate dataset
+                saved = save_candidate_dataset(
+                    dataset_path,
+                    storage_dir=test_dir
+                )
+
+                assert saved["saved"] is True
+
+                # Test 14: Retrieve saved dataset versions
+                response = client.get("/api/flood/datasets")
+
+                print("\nTest 14: Retrieve saved dataset versions")
+                print("Status:", response.status_code)
+
+                assert response.status_code == 200
+
+                data = response.get_json()
+
+                assert data["total_datasets"] == 1
+
+                assert (
+                    data["datasets"][0]["version_id"]
+                    == saved["metadata"]["version_id"]
+                )
+
+                print("Total datasets:", data["total_datasets"])
+
+                print(
+                    "Version ID:",
+                    data["datasets"][0]["version_id"]
+                )
+
                 print("PASSED")
 
 

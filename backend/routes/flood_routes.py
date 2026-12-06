@@ -1,4 +1,7 @@
-from machine_learning.dataset_manager import save_candidate_dataset
+from machine_learning.dataset_manager import (
+    save_candidate_dataset,
+    list_candidate_datasets
+)
 from werkzeug.utils import secure_filename
 from machine_learning.dataset_validator import validate_dataset
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -299,4 +302,34 @@ def upload_dataset(save_candidate):
 
         return jsonify({
             "error": "Unable to process uploaded dataset"
+        }), 500
+
+# Retrieve saved candidate dataset versions
+@flood_bp.route("/datasets", methods=["GET"])
+def get_saved_datasets():
+
+    try:
+
+        # Verify administrator permission
+        access_error = check_admin_access()
+
+        if access_error is not None:
+            return access_error
+
+        # Retrieve saved dataset versions
+        datasets = list_candidate_datasets()
+
+        return jsonify({
+            "total_datasets": len(datasets),
+            "datasets": datasets
+        }), 200
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Unable to retrieve saved datasets"
+        )
+
+        return jsonify({
+            "error": "Unable to retrieve saved datasets"
         }), 500
