@@ -1,4 +1,4 @@
-
+import DatasetUpload from "../components/DatasetUpload";
 import { useState, useEffect } from "react";
 
 const API_URL = "http://localhost:5000/api/flood/model-status";
@@ -427,36 +427,7 @@ function AdminFloodPrediction({ onBack }) {
             </section>
 
             {/* Dataset Management */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black">
-                Dataset Management
-              </h3>
-
-              <p className="text-sm text-kwift-grey mt-3">
-                Dataset upload, validation and controlled model retraining
-                will be available in a later development phase.
-              </p>
-
-              <div className="flex flex-wrap gap-3 mt-5">
-
-                <button
-                  disabled
-                  className="bg-gray-200 text-gray-500 px-5 py-2 rounded-lg cursor-not-allowed"
-                >
-                  Upload Dataset
-                </button>
-
-                <button
-                  disabled
-                  className="bg-gray-200 text-gray-500 px-5 py-2 rounded-lg cursor-not-allowed"
-                >
-                  Retrain Model
-                </button>
-
-              </div>
-
-            </section>
+            <DatasetUpload />
 
             {/* Important Notice */}
             <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
