@@ -105,6 +105,46 @@ def save_candidate_dataset(
         "metadata": metadata
     }
 
+# Retrieve all saved candidate dataset versions
+def list_candidate_datasets(storage_dir=CANDIDATE_DIR):
+
+    storage_dir = Path(storage_dir)
+
+    if not storage_dir.exists():
+        return []
+
+    datasets = []
+
+    for version_dir in storage_dir.iterdir():
+
+        if not version_dir.is_dir():
+            continue
+
+        if not version_dir.name.startswith("DS-"):
+            continue
+
+        metadata_path = version_dir / "metadata.json"
+        dataset_path = version_dir / "dataset.csv"
+
+        if not metadata_path.exists():
+            continue
+
+        if not dataset_path.exists():
+            continue
+
+        with open(metadata_path, "r", encoding="utf-8") as file:
+
+            metadata = json.load(file)
+
+        datasets.append(metadata)
+
+    # Display newest uploads first
+    datasets.sort(
+        key=lambda item: item["uploaded_at"],
+        reverse=True
+    )
+
+    return datasets
 
 # Test candidate dataset management
 if __name__ == "__main__":
@@ -138,6 +178,19 @@ if __name__ == "__main__":
         ) == original_checksum
 
         print("\nCandidate dataset storage: PASSED")
+
+                # Test retrieving saved dataset versions
+        saved_datasets = list_candidate_datasets(
+            storage_dir=test_dir
+        )
+
+        assert len(saved_datasets) == 1
+
+        assert saved_datasets[0]["version_id"] == version_id
+
+        assert saved_datasets[0]["status"] == "Candidate"
+
+        print("List saved dataset versions: PASSED")
 
         # Test rejection of invalid dataset
         invalid_file = Path(test_dir) / "invalid.csv"
