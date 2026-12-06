@@ -4,12 +4,16 @@ import { useState } from "react";
 const API_URL =
   "http://localhost:5000/api/flood/upload-dataset";
 
+const SAVE_API_URL =
+  "http://localhost:5000/api/flood/save-dataset";
+
 function DatasetUpload() {
 
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [validation, setValidation] = useState(null);
   const [error, setError] = useState("");
+  const [savedCandidate, setSavedCandidate] = useState(null);
 
   // Handle file selection
   function handleFileChange(event) {
@@ -17,6 +21,7 @@ function DatasetUpload() {
     setFile(null);
     setError("");
     setValidation(null);
+    setSavedCandidate(null);
 
     const selectedFile = event.target.files[0];
 
@@ -38,50 +43,66 @@ function DatasetUpload() {
   }
 
   // Upload dataset to Flask
-  async function handleUpload() {
+  async function handleUpload(saveCandidate = false) {
 
-    if (!file || uploading) return;
+  if (!file || uploading) return;
 
-    setUploading(true);
-    setError("");
-    setValidation(null);
+  if (saveCandidate && !validation?.valid) return;
 
-    const formData = new FormData();
-    formData.append("file", file);
+  setUploading(true);
+  setError("");
+  setValidation(null);
+  setSavedCandidate(null);
 
-    try {
+  const formData = new FormData();
+  formData.append("file", file);
 
-      const response = await fetch(API_URL, {
+  try {
+
+    const response = await fetch(
+      saveCandidate ? SAVE_API_URL : API_URL,
+      {
         method: "POST",
         credentials: "include",
         body: formData
-      });
-
-      const result = await response.json();
-
-      if (result.validation) {
-        setValidation(result.validation);
       }
+    );
 
-      if (!response.ok) {
-        setError(
-          result.error ||
-          result.message ||
-          "Dataset upload failed."
-        );
-      }
+    const result = await response.json();
 
-    } catch (error) {
+    if (result.validation) {
+      setValidation(result.validation);
+    }
 
-      setError("Unable to connect to the dataset upload service.");
+    if (!response.ok) {
 
-    } finally {
+      setError(
+        result.error ||
+        result.message ||
+        "Dataset operation failed."
+      );
 
-      setUploading(false);
+      return;
+    }
+
+    if (result.saved && result.metadata) {
+
+      setSavedCandidate(result.metadata);
+
+      setValidation(result.metadata.validation);
 
     }
-  }
 
+  } catch (error) {
+
+    setError("Unable to connect to the dataset service.");
+
+  } finally {
+
+    setUploading(false);
+
+  }
+}
   return (
     <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
 
@@ -150,6 +171,42 @@ function DatasetUpload() {
         </div>
       )}
 
+      {/* Saved Candidate Information */}
+      {savedCandidate && (
+        
+        <div className="bg-green-50 border border-green-200 rounded-xl p-5 mt-6">
+
+        <h4 className="font-bold text-green-700">
+        ✓ Candidate Dataset Saved Successfully
+        </h4>
+
+        <p className="text-sm mt-4">
+        Version ID:
+         </p>
+
+        <p className="font-semibold text-sm break-all mt-1">
+        {savedCandidate.version_id}
+        </p>
+
+        <p className="text-sm mt-4">
+        Status: {savedCandidate.status}
+        </p>
+
+        <p className="text-sm mt-2">
+        Uploaded:{" "}
+        {new Date(savedCandidate.uploaded_at)
+        .toLocaleString("en-MY")}
+        </p>
+
+        <p className="text-sm text-green-700 mt-4">
+        The candidate dataset has been saved.
+        The active dataset and trained model remain unchanged.
+        </p>
+
+        </div>
+
+        )}
+
       {/* Validation Results */}
       {validation && (
         <div className="border border-kwift-border rounded-xl p-5 mt-6">
@@ -213,9 +270,12 @@ function DatasetUpload() {
 
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-5">
                 <p className="text-sm">
-                  Dataset validated successfully.
-                  The active dataset and trained model
-                  have not been replaced.
+                 {savedCandidate
+                    ? "Candidate dataset saved successfully."
+                     : "Dataset validated successfully but not saved."}
+                    {" "}
+                The active dataset and trained model
+                have not been replaced.
                 </p>
               </div>
             </>
