@@ -1,3 +1,4 @@
+import DatasetVersions from "../components/DatasetVersions";
 import DatasetUpload from "../components/DatasetUpload";
 import { useState, useEffect } from "react";
 
@@ -428,6 +429,9 @@ function AdminFloodPrediction({ onBack }) {
 
             {/* Dataset Management */}
             <DatasetUpload />
+
+            {/* Saved Dataset Versions */}
+            <DatasetVersions />
 
             {/* Important Notice */}
             <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
