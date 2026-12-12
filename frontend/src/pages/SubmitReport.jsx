@@ -1,9 +1,30 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import LocationPicker from "./LocationPicker";
+import PhotoPreview from "./PhotoPreview";
+import VideoPreview from "./VideoPreview";
+import AudioPreview from "./AudioPreview";
+import VoiceRecorder from "./VoiceRecorder";
 
 function SubmitReport({ onBack, onLogout, onSubmitReport }) {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const [location, setLocation] = useState(null);
+  const [locationDetails, setLocationDetails] = useState("");
+
+  const [photos, setPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
+
+  const photoInputRef = useRef(null);
+
+  const [video, setVideo] = useState(null);
+const [videoError, setVideoError] = useState("");
+
+const videoInputRef = useRef(null);
+
+const [audio, setAudio] = useState(null);
+const [showRecorder, setShowRecorder] = useState(false);
+const [isRecording, setIsRecording] = useState(false);
 
   const categories = [
     "Landslide",
@@ -17,51 +38,184 @@ function SubmitReport({ onBack, onLogout, onSubmitReport }) {
     "Other"
   ];
 
-  // Validate and submit report
-  function handleSubmit(event) {
-    event.preventDefault();
+  function handlePhotoSelection(event) {
+  const selectedFiles = Array.from(event.target.files);
 
-    if (!category || !description.trim()) {
-      setMessage("Please complete all required fields.");
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  const maxFileSize = 5 * 1024 * 1024;
+
+  const validPhotos = [];
+  const errors = [];
+
+  selectedFiles.forEach((file) => {
+
+    // Check file format
+    if (!allowedTypes.includes(file.type)) {
+      errors.push(`${file.name}: Unsupported photo format.`);
       return;
     }
 
-    onSubmitReport({
-      category: category,
-      description: description.trim()
-    });
+    // Check file size
+    if (file.size > maxFileSize) {
+      errors.push(`${file.name}: Exceeds the 5 MB limit.`);
+      return;
+    }
+
+    // Check maximum number of photos
+    if (photos.length + validPhotos.length >= 5) {
+      errors.push("Maximum 5 photos allowed.");
+      return;
+    }
+
+    // Prevent duplicate attachments
+    const isDuplicate = [...photos, ...validPhotos].some(
+      (photo) =>
+        photo.name === file.name &&
+        photo.size === file.size &&
+        photo.lastModified === file.lastModified
+    );
+
+    if (isDuplicate) {
+      errors.push(`${file.name}: Already attached.`);
+      return;
+    }
+
+    validPhotos.push(file);
+  });
+
+  setPhotos((previousPhotos) => [
+    ...previousPhotos,
+    ...validPhotos
+  ]);
+
+  setPhotoError([...new Set(errors)].join(" "));
+
+  event.target.value = "";
+}
+
+function removePhoto(index) {
+  setPhotos((previousPhotos) =>
+    previousPhotos.filter((_, i) => i !== index)
+  );
+
+  setPhotoError("");
+}
+
+function handleVideoSelection(event) {
+  const selectedVideo = event.target.files[0];
+
+  event.target.value = "";
+
+  if (!selectedVideo) return;
+
+  const allowedTypes = [
+    "video/mp4",
+    "video/webm"
+  ];
+
+  const maxFileSize = 20 * 1024 * 1024;
+
+  if (!allowedTypes.includes(selectedVideo.type)) {
+    setVideoError("Only MP4 and WEBM videos are allowed.");
+    return;
   }
+
+  if (selectedVideo.size > maxFileSize) {
+    setVideoError("Video exceeds the 20 MB limit.");
+    return;
+  }
+
+  setVideo(selectedVideo);
+  setVideoError("");
+}
+
+function removeVideo() {
+  setVideo(null);
+  setVideoError("");
+}
+
+function handleRecordingComplete(audioFile) {
+  setAudio(audioFile);
+  setShowRecorder(false);
+  setIsRecording(false);
+}
+
+function removeAudio() {
+  setAudio(null);
+  setShowRecorder(false);
+}
+
+  // Validate and submit report
+function handleSubmit(event) {
+  event.preventDefault();
+
+  if (isRecording) {
+    setMessage("Please finish your voice recording first.");
+    return;
+  }
+
+  if (!category || !description.trim()) {
+    setMessage("Please complete all required fields.");
+    return;
+  }
+
+  if (!location) {
+    setMessage("Please select the incident location.");
+    return;
+  }
+
+  onSubmitReport({
+    category: category,
+    description: description.trim(),
+
+    latitude: location.latitude,
+    longitude: location.longitude,
+
+    locationName: location.name || "Selected Location",
+    locationAddress: location.address || "",
+    locationDetails: locationDetails.trim(),
+
+    photos: photos,
+    video: video,
+    audio: audio
+  });
+}
 
   return (
     <div className="min-h-screen bg-kwift-cream">
 
       {/* Navigation Bar */}
-      <header className="bg-white border-b border-kwift-border">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+<header className="bg-kwift-black text-white">
+  <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
 
-          <h1 className="text-3xl font-bold text-kwift-black">
-            KWIFT<span className="text-kwift-yellow">.</span>
-          </h1>
+    <div>
+      <h1 className="text-2xl font-bold">
+        KWIFT
+      </h1>
 
-          <button
-            onClick={onLogout}
-            className="bg-kwift-black text-white px-5 py-2 rounded-lg"
-          >
-            Logout
-          </button>
+      <p className="text-sm text-gray-300 mt-1">
+        Infrastructure Report
+      </p>
+    </div>
 
-        </div>
-      </header>
+    <button
+      onClick={onBack}
+      className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg"
+    >
+      Back to Infrastructure Report
+    </button>
+
+  </div>
+</header>
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
 
-        <button
-          onClick={onBack}
-          className="text-sm text-kwift-grey mb-6"
-        >
-          ← Infrastructure Report
-        </button>
 
         <h2 className="text-3xl font-bold mb-6">
           Submit New Report
@@ -123,50 +277,235 @@ function SubmitReport({ onBack, onLogout, onSubmitReport }) {
               className="w-full border border-kwift-border rounded-lg p-3"
             />
           </div>
+         
+{/* Incident Location */}
+<div>
+  <label className="block font-medium mb-2">
+    Location *
+  </label>
 
-          {/* Location Placeholder */}
-          <div>
-            <label className="block font-medium mb-2">
-              Location
-            </label>
+  <LocationPicker
+    location={location}
+    onLocationChange={(selectedLocation) => {
+      setLocation(selectedLocation);
+      setMessage("");
+    }}
+  />
 
-            <div className="border border-dashed border-kwift-border rounded-lg p-5 text-center bg-kwift-cream">
-              <p className="text-2xl">📍</p>
-              <p className="text-sm text-kwift-grey mt-2">
-                Map integration coming later
-              </p>
-            </div>
-          </div>
+  <div className="mt-4">
+    <label
+      htmlFor="locationDetails"
+      className="block font-medium mb-2"
+    >
+      Additional Location Details (Optional)
+    </label>
 
-          {/* Media Evidence Placeholder */}
-          <div>
-            <label className="block font-medium mb-2">
-              Media Evidence
-            </label>
+    <input
+      id="locationDetails"
+      type="text"
+      value={locationDetails}
+      onChange={(event) =>
+        setLocationDetails(event.target.value)
+      }
+      placeholder="e.g. Near the bus stop, beside the main road"
+      className="w-full border border-kwift-border rounded-lg p-3"
+    />
+  </div>
+</div>
 
-            <div className="grid grid-cols-3 gap-3">
+{/* Media Evidence */}
+<div>
 
-              <div className="border border-kwift-border rounded-lg p-4 text-center">
-                <p className="text-2xl">📷</p>
-                <p className="text-sm mt-2">Photo</p>
-              </div>
+  <label className="block font-medium mb-2">
+    Media Evidence (Optional)
+  </label>
 
-              <div className="border border-kwift-border rounded-lg p-4 text-center">
-                <p className="text-2xl">🎥</p>
-                <p className="text-sm mt-2">Video</p>
-              </div>
+  <p className="text-sm text-kwift-grey mb-3">
+    Attach evidence of the infrastructure issue.
+  </p>
 
-              <div className="border border-kwift-border rounded-lg p-4 text-center">
-                <p className="text-2xl">🎙️</p>
-                <p className="text-sm mt-2">Voice</p>
-              </div>
+  {/* Hidden Photo Input */}
+  <input
+    type="file"
+    ref={photoInputRef}
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+    onChange={handlePhotoSelection}
+    className="hidden"
+  />
 
-            </div>
+  {/* Hidden Video Input */}
+<input
+  type="file"
+  ref={videoInputRef}
+  accept="video/mp4,video/webm"
+  onChange={handleVideoSelection}
+  className="hidden"
+/>
 
-            <p className="text-xs text-kwift-grey mt-2">
-              Media attachments coming later
-            </p>
-          </div>
+  {/* Media Buttons */}
+  <div className="grid grid-cols-3 gap-3">
+
+    {/* Photo */}
+    <button
+      type="button"
+      onClick={() => photoInputRef.current.click()}
+      disabled={photos.length >= 5}
+      className="border border-kwift-border rounded-lg p-4 text-center cursor-pointer hover:bg-kwift-cream disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      <p className="text-2xl">📷</p>
+
+      <p className="text-sm font-medium mt-2">
+        Photo
+      </p>
+
+      <p className="text-xs text-kwift-grey mt-1">
+        Add Photo
+      </p>
+    </button>
+
+    {/* Video */}
+<button
+  type="button"
+  onClick={() => videoInputRef.current.click()}
+  disabled={video !== null}
+  className="border border-kwift-border rounded-lg p-4 text-center cursor-pointer hover:bg-kwift-cream disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  <p className="text-2xl">🎥</p>
+
+  <p className="text-sm font-medium mt-2">
+    Video
+  </p>
+
+  <p className="text-xs text-kwift-grey mt-1">
+    Add Video
+  </p>
+</button>
+
+    {/* Voice */}
+<button
+  type="button"
+  onClick={() => setShowRecorder(true)}
+  disabled={audio !== null || showRecorder}
+  className="border border-kwift-border rounded-lg p-4 text-center cursor-pointer hover:bg-kwift-cream disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  <p className="text-2xl">🎙️</p>
+
+  <p className="text-sm font-medium mt-2">
+    Voice
+  </p>
+
+  <p className="text-xs text-kwift-grey mt-1">
+    Record Audio
+  </p>
+</button>
+
+  </div>
+
+  {/* Upload Requirements */}
+  <div className="text-xs text-kwift-grey mt-2 space-y-1">
+  <p>Photos: Maximum 5 photos, 5 MB each. JPG, PNG or WEBP.</p>
+
+  <p>Video: Maximum 1 video, 20 MB. MP4 or WEBM.</p>
+
+  <p>Voice: Maximum 1 recording, 60 seconds.</p>
+</div>
+
+  {/* Attachment Error */}
+  {photoError && (
+    <p
+      role="alert"
+      className="text-sm text-kwift-red mt-2"
+    >
+      {photoError}
+    </p>
+  )}
+
+  {/* Photo Preview */}
+  {photos.length > 0 && (
+    <div className="mt-4">
+
+      <p className="text-sm font-semibold mb-3">
+        Attached Photos ({photos.length}/5)
+      </p>
+
+      <div className="grid grid-cols-3 gap-3">
+
+        {photos.map((photo, index) => (
+          <PhotoPreview
+            key={`${photo.name}-${photo.lastModified}-${photo.size}`}
+            photo={photo}
+            onRemove={() => removePhoto(index)}
+          />
+        ))}
+
+      </div>
+
+    </div>
+  )}
+
+  {/* Video Error */}
+{videoError && (
+  <p role="alert" className="text-sm text-kwift-red mt-2">
+    {videoError}
+  </p>
+)}
+
+{/* Video Preview */}
+{video && (
+  <div className="mt-4">
+
+    <p className="text-sm font-semibold mb-3">
+      Attached Video (1/1)
+    </p>
+
+    <VideoPreview
+      video={video}
+      onRemove={removeVideo}
+    />
+
+  </div>
+)}
+
+{/* Voice Recorder */}
+{showRecorder && (
+  <div className="mt-4">
+
+    <VoiceRecorder
+      onRecordingComplete={handleRecordingComplete}
+      onBusyChange={setIsRecording}
+    />
+
+    {!isRecording && (
+      <button
+        type="button"
+        onClick={() => setShowRecorder(false)}
+        className="text-sm text-kwift-grey mt-2 cursor-pointer"
+      >
+        Cancel
+      </button>
+    )}
+
+  </div>
+)}
+
+{/* Audio Preview */}
+{audio && (
+  <div className="mt-4">
+
+    <p className="text-sm font-semibold mb-3">
+      Attached Voice Recording (1/1)
+    </p>
+
+    <AudioPreview
+      audio={audio}
+      onRemove={removeAudio}
+    />
+
+  </div>
+)}
+
+</div>
 
           {/* Error Message */}
           {message && (
@@ -177,11 +516,14 @@ function SubmitReport({ onBack, onLogout, onSubmitReport }) {
 
           {/* Submit Button */}
           <button
-            type="submit"
-            className="w-full bg-kwift-yellow text-kwift-black font-bold rounded-lg p-3"
-          >
-            Submit Report
-          </button>
+  type="submit"
+  disabled={isRecording}
+  className="w-full bg-kwift-yellow text-kwift-black font-semibold rounded-lg p-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  {isRecording
+    ? "Finish Recording First"
+    : "Submit Report"}
+</button>
 
         </form>
 

@@ -7,24 +7,38 @@ function InfrastructureReport({ user, onBack, onLogout }) {
   const [currentPage, setCurrentPage] = useState("home");
   const [reports, setReports] = useState([]);
 
-  // Temporarily save a new report
-  function handleNewReport(reportData) {
+  // save a new report
+ function handleNewReport(reportData) {
+  const newReport = {
 
-    const newReport = {
-      id: "RPT-" + crypto.randomUUID().slice(0, 8),
-      category: reportData.category,
-      description: reportData.description,
-      status: "Pending Review",
-      date: new Date().toLocaleDateString("en-MY")
-    };
+    id: "RPT-" + crypto.randomUUID().slice(0, 8),
 
-    setReports((previousReports) => [
-      newReport,
-      ...previousReports
-    ]);
+    category: reportData.category,
+    description: reportData.description,
 
-    setCurrentPage("reports");
-  }
+    latitude: reportData.latitude,
+    longitude: reportData.longitude,
+
+    locationName: reportData.locationName,
+    locationAddress: reportData.locationAddress,
+    locationDetails: reportData.locationDetails,
+
+    photos: reportData.photos || [],
+    video: reportData.video || null,
+    audio: reportData.audio || null,
+
+    status: "Pending Review",
+
+    date: new Date().toLocaleDateString("en-MY")
+  };
+
+  setReports((previousReports) => [
+    newReport,
+    ...previousReports
+  ]);
+
+  setCurrentPage("reports");
+}
 
   // Navigate to Submit Report page
   if (currentPage === "submit") {
@@ -54,33 +68,32 @@ function InfrastructureReport({ user, onBack, onLogout }) {
     <div className="min-h-screen bg-kwift-cream">
 
       {/* Navigation Bar */}
-      <header className="bg-white border-b border-kwift-border">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+<header className="bg-kwift-black text-white">
+  <div className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
 
-          <h1 className="text-3xl font-bold text-kwift-black">
-            KWIFT<span className="text-kwift-yellow">.</span>
-          </h1>
+    <div>
+      <h1 className="text-2xl font-bold">
+        KWIFT
+      </h1>
 
-          <button
-            onClick={onLogout}
-            className="bg-kwift-black text-white px-5 py-2 rounded-lg"
-          >
-            Logout
-          </button>
+      <p className="text-sm text-gray-300 mt-1">
+        Infrastructure Report
+      </p>
+    </div>
 
-        </div>
-      </header>
+    <button
+      onClick={onBack}
+      className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg"
+    >
+      Back to Dashboard
+    </button>
+
+  </div>
+</header>
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
 
-        {/* Back Button */}
-        <button
-          onClick={onBack}
-          className="text-sm text-kwift-grey mb-6"
-        >
-          ← Dashboard
-        </button>
 
         {/* Page Title */}
         <section className="mb-8">

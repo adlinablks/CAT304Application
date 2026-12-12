@@ -174,10 +174,15 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+
                 {module.number === "02" && (
-  <p className="text-sm font-semibold text-kwift-red mt-5">
+  <button
+    type="button"
+    onClick={() => setActiveModule("02")}
+    className="text-sm font-semibold text-kwift-red mt-5 cursor-pointer"
+  >
     Report an Issue →
-  </p>
+  </button>
 )}
 
                 {module.number === "04" && (
