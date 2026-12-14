@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 const API_URL =
@@ -104,202 +103,32 @@ function DatasetUpload() {
   }
 }
   return (
-    <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-      <h3 className="text-xl font-bold text-kwift-black">
-        Dataset Management
-      </h3>
-
-      <p className="text-sm text-kwift-grey mt-3">
-        Upload and validate an updated historical flood dataset.
-        The active dataset will not be replaced.
-      </p>
-
-      {/* File Selection */}
-      <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 mt-5">
-
-        <label className="block font-semibold mb-3">
-          Select CSV Dataset
-        </label>
-
-        <input
-          type="file"
-          accept=".csv"
-          onChange={handleFileChange}
-          disabled={uploading}
-          aria-label="Select CSV dataset"
-          className="block w-full text-sm text-kwift-grey
-          file:mr-4 file:py-2.5 file:px-5
-          file:rounded-lg file:border-0
-          file:bg-kwift-black file:text-white
-          file:font-semibold file:cursor-pointer
-          hover:file:opacity-80"
-        />
-
-        <p className="text-xs text-kwift-grey mt-3">
-          CSV files only. Maximum request size: 10 MiB.
-        </p>
-
+    <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 mb-5">
+      <h3 className="text-xl font-bold">Dataset Management</h3>
+      <p className="text-sm text-kwift-grey mt-1">Validate and save a candidate. The active model stays unchanged.</p>
+      <div className="bg-kwift-cream border border-dashed border-kwift-border rounded-lg p-4 mt-4">
+        <label htmlFor="flood-dataset" className="block text-sm font-semibold mb-2">CSV dataset</label>
+        <input id="flood-dataset" type="file" accept=".csv" onChange={handleFileChange} disabled={uploading} className="block w-full text-sm text-kwift-grey file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-kwift-black file:text-white file:font-semibold file:cursor-pointer" />
+        <p className="text-xs text-kwift-grey mt-2">CSV only · Maximum request size: 10 MiB</p>
       </div>
-
-         {/* Upload and Save Buttons */}
-        <div className="flex flex-wrap gap-3 mt-5">
-
-        <button
-            onClick={() => handleUpload(false)}
-            disabled={!file || uploading}
-            className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:opacity-80 transition disabled:opacity-50 disabled:cursor-not-allowed"
-         >
-        {uploading ? "Processing..." : "Upload & Validate Dataset"}
-        </button>
-
-        <button
-            onClick={() => handleUpload(true)}
-            disabled={!file || uploading || !validation?.valid || !!savedCandidate}
-            className="bg-kwift-black text-white font-semibold px-5 py-3 rounded-lg hover:opacity-80 transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-        {savedCandidate ? "Candidate Saved" : "Save as Candidate"}
-     </button>
-
-</div>
-
-      {/* Error Message */}
-      {error && (
-        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 mt-5">
-          <p className="font-semibold text-red-700">
-            {error}
-          </p>
-        </div>
-      )}
-
-      {/* Saved Candidate Information */}
-      {savedCandidate && (
-        
-        <div className="bg-green-50 border border-green-200 rounded-xl p-5 mt-6">
-
-        <h4 className="font-bold text-green-700">
-        ✓ Candidate Dataset Saved Successfully
-        </h4>
-
-        <p className="text-sm mt-4">
-        Version ID:
-         </p>
-
-        <p className="font-semibold text-sm break-all mt-1">
-        {savedCandidate.version_id}
-        </p>
-
-        <p className="text-sm mt-4">
-        Status: {savedCandidate.status}
-        </p>
-
-        <p className="text-sm mt-2">
-        Uploaded:{" "}
-        {new Date(savedCandidate.uploaded_at)
-        .toLocaleString("en-MY")}
-        </p>
-
-        <p className="text-sm text-green-700 mt-4">
-        The candidate dataset has been saved.
-        The active dataset and trained model remain unchanged.
-        </p>
-
-        </div>
-
-        )}
-
-      {/* Validation Results */}
-      {validation && (
-        <div className="border border-kwift-border rounded-xl p-5 mt-6">
-
-          <h4 className={`font-bold text-lg ${
-            validation.valid
-              ? "text-green-700"
-              : "text-red-700"
-          }`}>
-            {validation.valid
-              ? "✓ Dataset Validation Successful"
-              : "Dataset Validation Failed"}
-          </h4>
-
-          <p className="text-sm text-kwift-grey mt-2 break-all">
-            {validation.filename}
-          </p>
-
-          {/* Dataset Statistics */}
-          {validation.valid && (
-            <>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-5">
-
-                {[
-                  ["Total Records", validation.total_records],
-                  ["Kuching Records", validation.kuching_records],
-                  ["Missing Values", validation.missing_values],
-                  ["Invalid Dates", validation.invalid_dates],
-                  ["Duplicate Dates", validation.duplicate_dates],
-                  ["Validation Errors", validation.errors.length]
-                ].map(([label, value]) => (
-
-                  <div
-                    key={label}
-                    className="bg-gray-50 rounded-lg p-4"
-                  >
-                    <p className="text-xs text-kwift-grey">
-                      {label}
-                    </p>
-
-                    <p className="text-xl font-bold mt-2">
-                      {value.toLocaleString("en-MY")}
-                    </p>
-                  </div>
-
-                ))}
-
-              </div>
-
-              <div className="mt-5">
-
-                <p className="text-sm text-kwift-grey">
-                  Historical Data Period
-                </p>
-
-                <p className="font-semibold mt-1">
-                  {validation.start_date} to {validation.end_date}
-                </p>
-
-              </div>
-
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-5">
-                <p className="text-sm">
-                 {savedCandidate
-                    ? "Candidate dataset saved successfully."
-                     : "Dataset validated successfully but not saved."}
-                    {" "}
-                The active dataset and trained model
-                have not been replaced.
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* Validation Errors */}
-          {!validation.valid && (
-            <ul className="list-disc pl-5 mt-4 text-sm text-red-700">
-
-              {validation.errors.map((message, index) => (
-                <li key={index} className="mt-2">
-                  {message}
-                </li>
-              ))}
-
-            </ul>
-          )}
-
-        </div>
-      )}
-
+      <div className="flex flex-wrap gap-3 mt-4">
+        <button onClick={() => handleUpload(false)} disabled={!file || uploading} className="bg-kwift-yellow text-kwift-black font-semibold px-4 py-2 rounded-lg disabled:opacity-50">{uploading ? "Processing..." : "Upload & Validate"}</button>
+        <button onClick={() => handleUpload(true)} disabled={!file || uploading || !validation?.valid || !!savedCandidate} className="bg-kwift-black text-white font-semibold px-4 py-2 rounded-lg disabled:opacity-50">{savedCandidate ? "Candidate Saved" : "Save as Candidate"}</button>
+      </div>
+      {error && <p role="alert" className="bg-red-50 text-red-700 rounded-lg p-3 mt-4 text-sm">{error}</p>}
+      {savedCandidate && <div role="status" className="bg-green-50 border border-green-200 rounded-lg p-4 mt-4 text-sm"><p className="font-bold text-green-700">✓ Candidate saved</p><p className="break-all mt-1">{savedCandidate.version_id}</p><p className="text-kwift-grey mt-1">{savedCandidate.status} · {new Date(savedCandidate.uploaded_at).toLocaleString("en-MY", { timeZone: "Asia/Kuching" })}</p><p className="mt-2">Refresh Saved Dataset Versions to view it.</p></div>}
+      {validation && <div className="border border-kwift-border rounded-lg p-4 mt-4">
+        <h4 className={`font-bold ${validation.valid ? "text-green-700" : "text-red-700"}`}>{validation.valid ? "✓ Validation passed" : "Validation failed"}</h4>
+        <p className="text-xs text-kwift-grey mt-1 break-all">{validation.filename}</p>
+        {validation.valid ? <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">
+            {[["Total records", validation.total_records], ["Kuching records", validation.kuching_records], ["Missing values", validation.missing_values], ["Invalid dates", validation.invalid_dates], ["Duplicate dates", validation.duplicate_dates], ["Errors", validation.errors.length]].map(([label, value]) => <div key={label} className="bg-kwift-cream rounded-lg p-3"><p className="text-xs text-kwift-grey">{label}</p><p className="text-lg font-bold mt-1">{value.toLocaleString("en-MY")}</p></div>)}
+          </div>
+          <p className="text-sm mt-3"><span className="text-kwift-grey">Period:</span> <strong>{validation.start_date} – {validation.end_date}</strong></p>
+          {!savedCandidate && <p className="text-xs text-kwift-grey mt-2">Validated, not yet saved.</p>}
+        </> : <ul className="list-disc pl-5 mt-3 text-sm text-red-700">{validation.errors.map((message, index) => <li key={index}>{message}</li>)}</ul>}
+      </div>}
     </section>
   );
 }
-
 export default DatasetUpload;

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import FloodPrediction from "./FloodPrediction";
 
@@ -11,12 +12,13 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
       />
     );
   }
+
   const modules = [
     {
       icon: "🌧️",
       title: "Flood Monitoring",
       description:
-        "Monitor water levels, receive flood alerts and stay informed about potential flood risks.",
+        "View flood risk estimates, rainfall forecasts and receive experimental flood alerts.",
       number: "01"
     },
     {
@@ -139,54 +141,74 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-            {modules.map((module) => (
-              <div
-                key={module.number}
-                onClick={
-                  module.number === "04"
-                    ? onVolunteerClick
-                    : undefined
-                }
-                className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
-                  module.number === "04" ? "cursor-pointer" : ""
-                }`}
-              >
-                <div className="flex justify-between items-start">
+            {modules.map((module) => {
 
-                  <div className="text-4xl">
-                    {module.icon}
+              const handleModuleClick =
+                module.number === "01"
+                  ? () => setActiveModule("flood")
+                  : module.number === "04"
+                  ? onVolunteerClick
+                  : undefined;
+
+              return (
+                <div
+                  key={module.number}
+                  onClick={handleModuleClick}
+                  role={handleModuleClick ? "button" : undefined}
+                  tabIndex={handleModuleClick ? 0 : undefined}
+                  onKeyDown={
+                    handleModuleClick
+                      ? (event) => {
+                          if (
+                            event.key === "Enter" ||
+                            event.key === " "
+                          ) {
+                            event.preventDefault();
+                            handleModuleClick();
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
+                    handleModuleClick ? "cursor-pointer" : ""
+                  }`}
+                >
+
+                  <div className="flex justify-between items-start">
+
+                    <div className="text-4xl">
+                      {module.icon}
+                    </div>
+
+                    <span className="text-sm font-bold text-kwift-yellow">
+                      {module.number}
+                    </span>
+
                   </div>
 
-                  <span className="text-sm font-bold text-kwift-yellow">
-                    {module.number}
-                  </span>
+                  <h4 className="text-xl font-bold text-kwift-black mt-5">
+                    {module.title}
+                  </h4>
+
+                  <p className="text-sm text-kwift-grey mt-3 leading-6">
+                    {module.description}
+                  </p>
+
+                  {module.number === "01" && (
+                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
+                      View Flood Prediction →
+                    </p>
+                  )}
+
+                  {module.number === "04" && (
+                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
+                      Explore Activities →
+                    </p>
+                  )}
 
                 </div>
-
-                <h4 className="text-xl font-bold text-kwift-black mt-5">
-                  {module.title}
-                </h4>
-
-                <p className="text-sm text-kwift-grey mt-3 leading-6">
-                  {module.description}
-                </p>
-                {module.number === "01" && (
-                  <button
-                    onClick={() => setActiveModule("flood")}
-                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
-                  >     
-                    View Flood Prediction →
-                  </button>
-                )}
-
-                {module.number === "04" && (
-                  <p className="text-sm font-semibold text-kwift-red mt-5">
-                    Explore Activities →
-                  </p>
-                )}
-
-              </div>
-            ))}
+              );
+            })}
 
           </div>
         </section>
