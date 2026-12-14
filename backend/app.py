@@ -9,6 +9,7 @@ from routes.auth_routes import auth_bp
 from routes.volunteer_routes import volunteer_bp
 from routes.admin_routes import admin_bp
 from routes.infrastructure_routes import infrastructure_bp
+from routes.infrastructure_admin_routes import infrastructure_admin_bp
 
 # Load environment variables
 BASE_DIR = os.path.dirname(
@@ -47,6 +48,11 @@ app.register_blueprint(admin_bp, url_prefix="/api/admin")
 app.register_blueprint(
     infrastructure_bp,
     url_prefix="/api/infrastructure"
+)
+
+app.register_blueprint(
+    infrastructure_admin_bp,
+    url_prefix="/api/admin/infrastructure"
 )
 
 @app.route("/")
