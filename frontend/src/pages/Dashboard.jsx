@@ -1,5 +1,5 @@
 
-function Dashboard({ user, onLogout, onVolunteerClick }) {
+function Dashboard({ user, onLogout, onVolunteerClick, onAuthoritiesClick }) {
   const modules = [
     {
       icon: "🌧️",
@@ -134,10 +134,13 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                 onClick={
                   module.number === "04"
                     ? onVolunteerClick
+                    : module.number === "03"
+                    ? onAuthoritiesClick
                     : undefined
                 }
                 className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
-                  module.number === "04" ? "cursor-pointer" : ""
+                  module.number === "04" || module.number === "03"
+                  ? "cursor-pointer" : ""
                 }`}
               >
                 <div className="flex justify-between items-start">
@@ -159,6 +162,13 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+
+                {/* MODULE 03 - Authorities Locator */}
+                {module.number === "03" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Find Locations →
+                  </p>
+                )}
 
                 {module.number === "04" && (
                   <p className="text-sm font-semibold text-kwift-red mt-5">

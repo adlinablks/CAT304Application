@@ -8,6 +8,10 @@ import VolunteerCorner from "./pages/VolunteerCorner";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminActivities from "./pages/AdminActivities";
 
+// MODULE 03 - Authorities Locator
+import AuthoritiesLocator from "./pages/AuthoritiesLocator";
+import AdminLocations from "./pages/AdminLocations";
+
 const API_URL = "http://localhost:5000/api/auth";
 
 function App() {
@@ -89,6 +93,16 @@ function App() {
     );
   }
 
+  // MODULE 03 - Admin Authorities Management
+  if (user.role === "admin" && currentPage === "admin-authorities") {
+    return (
+      <AdminLocations
+        user={user}
+        onBack={() => setCurrentPage("dashboard")}
+      />
+    );
+  }
+
   // Admin Dashboard
   if (user.role === "admin") {
     return (
@@ -96,6 +110,7 @@ function App() {
         user={user}
         onLogout={handleLogout}
         onManageActivities={() => setCurrentPage("admin-activities")}
+        onManageAuthorities={() => setCurrentPage("admin-authorities")}
       />
     );
   }
@@ -110,12 +125,23 @@ function App() {
     );
   }
 
+  // MODULE 03 - Authorities Locator page
+  if (currentPage === "authorities") {
+    return (
+      <AuthoritiesLocator
+        user={user}
+        onBack={() => setCurrentPage("dashboard")}
+      />
+    );
+  }
+
   // General User / Volunteer Dashboard
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
       onVolunteerClick={() => setCurrentPage("volunteer")}
+      onAuthoritiesClick={() => setCurrentPage("authorities")}
     />
   );
 }

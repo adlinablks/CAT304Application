@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 const API_URL = "http://localhost:5000/api/admin";
 
-function AdminDashboard({ user, onLogout, onManageActivities }) {
+function AdminDashboard({ user, onLogout, onManageActivities, onManageAuthorities }) {
   const [registrations, setRegistrations] = useState([]);
   const [statistics, setStatistics] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -189,6 +189,14 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
             className="mt-5 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
           >
             Manage Volunteer Activities →
+          </button>
+
+          {/* MODULE 03 - Manage Authorities Button */}
+          <button
+            onClick={onManageAuthorities}
+            className="mt-5 ml-3 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
+          >
+            Manage Authorities →
           </button>
         </div>
 
