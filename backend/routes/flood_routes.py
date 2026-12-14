@@ -1,3 +1,8 @@
+from database.flood_notifications import (
+    save_flood_notification,
+    get_flood_notifications,
+    mark_notification_as_read
+)
 from machine_learning.model_activation import activate_candidate
 from machine_learning.retrain_candidate import retrain_candidate
 from threading import Lock
@@ -484,3 +489,162 @@ def activate_model():
         return jsonify({
             "error": "Unable to activate model"
         }), 500
+
+
+# Generate persistent flood risk notification
+@flood_bp.route("/notifications/generate", methods=["POST"])
+def generate_flood_notification():
+
+    try:
+
+        # Verify user authentication
+        user_id = session.get("user_id")
+
+        if not user_id:
+            return jsonify({
+                "error": "Login required"
+            }), 401
+
+        # Verify request origin
+        if request.headers.get("Origin") not in [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]:
+            return jsonify({
+                "error": "Request origin not allowed"
+            }), 403
+
+        # Generate prediction using actual weather data
+        prediction = get_live_prediction()
+
+        # Save notification if elevated risk is detected
+        created = save_flood_notification(
+            user_id,
+            prediction
+        )
+
+        if created:
+            message = "New flood risk notification created"
+
+        elif prediction["prediction"] == 1:
+            message = "Notification already exists"
+
+        else:
+            message = "No elevated flood risk detected"
+
+        return jsonify({
+            "success": True,
+            "notification_created": created,
+            "risk_level": prediction["risk_level"],
+            "message": message
+        }), 201 if created else 200
+
+    except (URLError, TimeoutError):
+
+        return jsonify({
+            "error": "Unable to retrieve weather data"
+        }), 503
+
+    except FileNotFoundError:
+
+        return jsonify({
+            "error": "Trained model file not found"
+        }), 503
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Flood notification generation failed"
+        )
+
+        return jsonify({
+            "error": "Unable to generate notification"
+        }), 500
+
+# Retrieve user's flood notification history
+@flood_bp.route("/notifications", methods=["GET"])
+def flood_notification_history():
+
+    try:
+
+        user_id = session.get("user_id")
+
+        if not user_id:
+            return jsonify({
+                "error": "Login required"
+            }), 401
+
+        notifications = get_flood_notifications(user_id)
+
+        response = jsonify({
+            "total_notifications": len(notifications),
+            "notifications": notifications
+        })
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response, 200
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Unable to retrieve flood notifications"
+        )
+
+        return jsonify({
+            "error": "Unable to retrieve notifications"
+        }), 500
+
+
+# Mark flood notification as read
+@flood_bp.route(
+    "/notifications/<int:notification_id>/read",
+    methods=["PATCH"]
+)
+def read_flood_notification(notification_id):
+
+    try:
+
+        user_id = session.get("user_id")
+
+        if not user_id:
+            return jsonify({
+                "error": "Login required"
+            }), 401
+
+        # Verify request origin
+        if request.headers.get("Origin") not in [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]:
+            return jsonify({
+                "error": "Request origin not allowed"
+            }), 403
+
+        updated = mark_notification_as_read(
+            user_id,
+            notification_id
+        )
+
+        if not updated:
+            return jsonify({
+                "error": "Notification not found"
+            }), 404
+
+        return jsonify({
+            "success": True,
+            "notification_id": notification_id,
+            "is_read": True,
+            "message": "Notification marked as read"
+        }), 200
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Unable to update flood notification"
+        )
+
+        return jsonify({
+            "error": "Unable to update notification"
+        }), 500
+

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import FloodAlert from "../components/FloodAlert";
+import FloodNotificationHistory from "../components/FloodNotificationHistory";
 
 const API_URL = "http://localhost:5000/api/flood/live";
 
@@ -400,6 +401,8 @@ function FloodPrediction({ onBack }) {
 
           </>
         )}
+
+        <FloodNotificationHistory refreshCount={refreshCount} />
 
         {/* Footer */}
         <footer className="text-center text-xs text-kwift-grey mt-16 pb-6">
