@@ -1,44 +1,174 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import SubmitReport from "./SubmitReport";
 import MyReports from "./MyReports";
+
+const API_URL = "http://localhost:5000/api/infrastructure";
 
 function InfrastructureReport({ user, onBack, onLogout }) {
 
   const [currentPage, setCurrentPage] = useState("home");
   const [reports, setReports] = useState([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+  const [reportsError, setReportsError] = useState("");
+
+
+  function formatReport(report) {
+  const media = (report.media || []).map((item) => ({
+    id: item.id,
+    name: item.file_name,
+    size: item.file_size,
+    type: item.mime_type,
+    mediaType: item.media_type,
+    url: item.url
+  }));
+
+  return {
+    id: report.id,
+    category: report.category,
+    description: report.description,
+
+    latitude: report.latitude,
+    longitude: report.longitude,
+
+    locationName: report.location_name,
+    locationAddress: report.location_address,
+    locationDetails: report.location_details,
+
+    photos: media.filter(
+      (item) => item.mediaType === "photo"
+    ),
+
+    video: media.find(
+      (item) => item.mediaType === "video"
+    ) || null,
+
+    audio: media.find(
+      (item) => item.mediaType === "audio"
+    ) || null,
+
+    status: report.status,
+    priority: report.priority,
+
+    date: new Date(report.created_at)
+      .toLocaleDateString("en-MY")
+  };
+}
 
   // save a new report
- function handleNewReport(reportData) {
-  const newReport = {
+async function handleNewReport(reportData) {
+  const formData = new FormData();
 
-    id: "RPT-" + crypto.randomUUID().slice(0, 8),
+  // Report information
+  formData.append("category", reportData.category);
+  formData.append("description", reportData.description);
 
-    category: reportData.category,
-    description: reportData.description,
+  // Incident location
+  formData.append("latitude", String(reportData.latitude));
+  formData.append("longitude", String(reportData.longitude));
 
-    latitude: reportData.latitude,
-    longitude: reportData.longitude,
+  formData.append(
+    "location_name",
+    reportData.locationName || ""
+  );
 
-    locationName: reportData.locationName,
-    locationAddress: reportData.locationAddress,
-    locationDetails: reportData.locationDetails,
+  formData.append(
+    "location_address",
+    reportData.locationAddress || ""
+  );
 
-    photos: reportData.photos || [],
-    video: reportData.video || null,
-    audio: reportData.audio || null,
+  formData.append(
+    "location_details",
+    reportData.locationDetails || ""
+  );
 
-    status: "Pending Review",
+  // Optional photos
+  (reportData.photos || []).forEach((photo) => {
+    formData.append("photos", photo);
+  });
 
-    date: new Date().toLocaleDateString("en-MY")
-  };
+  // Optional video
+  if (reportData.video) {
+    formData.append("video", reportData.video);
+  }
 
-  setReports((previousReports) => [
-    newReport,
-    ...previousReports
-  ]);
+  // Optional voice recording
+  if (reportData.audio) {
+    formData.append("audio", reportData.audio);
+  }
 
+  // Send report to Flask
+  const response = await fetch(`${API_URL}/reports`, {
+    method: "POST",
+    credentials: "include",
+    body: formData
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.message ||
+      (response.status === 413
+        ? "Attachments exceed the upload limit."
+        : "Unable to submit report.")
+    );
+  }
+
+  // Navigate to My Reports after successful submission
   setCurrentPage("reports");
 }
+
+useEffect(() => {
+
+  if (currentPage !== "reports") return;
+
+  const controller = new AbortController();
+
+  async function loadReports() {
+    setLoadingReports(true);
+    setReportsError("");
+    setReports([]);
+
+    try {
+      const response = await fetch(`${API_URL}/reports`, {
+        method: "GET",
+        credentials: "include",
+        signal: controller.signal
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to retrieve reports."
+        );
+      }
+
+      if (!controller.signal.aborted) {
+        setReports(
+          (data.reports || []).map(formatReport)
+        );
+      }
+
+    } catch (error) {
+
+      if (!controller.signal.aborted) {
+        setReportsError(error.message);
+      }
+
+    } finally {
+
+      if (!controller.signal.aborted) {
+        setLoadingReports(false);
+      }
+    }
+  }
+
+  loadReports();
+
+  return () => controller.abort();
+
+}, [currentPage]);
 
   // Navigate to Submit Report page
   if (currentPage === "submit") {
@@ -53,15 +183,17 @@ function InfrastructureReport({ user, onBack, onLogout }) {
 
   // Navigate to My Reports page
   if (currentPage === "reports") {
-    return (
-      <MyReports
-        reports={reports}
-        onBack={() => setCurrentPage("home")}
-        onLogout={onLogout}
-        onNewReport={() => setCurrentPage("submit")}
-      />
-    );
-  }
+  return (
+    <MyReports
+      reports={reports}
+      loading={loadingReports}
+      error={reportsError}
+      onBack={() => setCurrentPage("home")}
+      onLogout={onLogout}
+      onNewReport={() => setCurrentPage("submit")}
+    />
+  );
+}
 
   // Infrastructure Report Home Page
   return (

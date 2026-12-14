@@ -4,11 +4,25 @@ function AudioPreview({ audio, onRemove }) {
   const [preview, setPreview] = useState("");
 
   useEffect(() => {
+
+  // Recording already stored in Supabase
+  if (audio?.url) {
+    setPreview(audio.url);
+    return;
+  }
+
+  // Recording created using the microphone
+  if (audio instanceof Blob) {
     const url = URL.createObjectURL(audio);
+
     setPreview(url);
 
     return () => URL.revokeObjectURL(url);
-  }, [audio]);
+  }
+
+  setPreview("");
+
+}, [audio]);
 
   return (
     <div className="border border-kwift-border rounded-lg p-3">

@@ -4,11 +4,25 @@ function PhotoPreview({ photo, onRemove }) {
   const [preview, setPreview] = useState("");
 
   useEffect(() => {
+
+  // Photo already stored in Supabase
+  if (photo?.url) {
+    setPreview(photo.url);
+    return;
+  }
+
+  // Photo selected from the user's device
+  if (photo instanceof Blob) {
     const url = URL.createObjectURL(photo);
+
     setPreview(url);
 
     return () => URL.revokeObjectURL(url);
-  }, [photo]);
+  }
+
+  setPreview("");
+
+}, [photo]);
 
   return (
     <div className="relative">

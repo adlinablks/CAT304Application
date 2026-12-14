@@ -2,7 +2,14 @@ import PhotoPreview from "./PhotoPreview";
 import VideoPreview from "./VideoPreview";
 import AudioPreview from "./AudioPreview";
 
-function MyReports({ reports, onBack, onLogout, onNewReport }) {
+function MyReports({
+  reports,
+  loading = false,
+  error = "",
+  onBack,
+  onLogout,
+  onNewReport
+}) {
 
   const totalReports = reports.length;
 
@@ -46,6 +53,27 @@ function MyReports({ reports, onBack, onLogout, onNewReport }) {
           My Reports
         </h2>
 
+        {/* Loading Message */}
+{loading && (
+  <div className="bg-white border border-kwift-border rounded-lg p-5 text-center mb-4">
+    <p className="text-sm text-kwift-grey">
+      Loading your reports...
+    </p>
+  </div>
+)}
+
+{/* Retrieval Error */}
+{error && (
+  <div
+    role="alert"
+    className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4"
+  >
+    <p className="text-sm text-kwift-red">
+      {error}
+    </p>
+  </div>
+)}
+
         {/* Report Statistics */}
         <section className="grid grid-cols-3 gap-3 mb-6">
 
@@ -75,7 +103,7 @@ function MyReports({ reports, onBack, onLogout, onNewReport }) {
         {/* Report List */}
         <section className="space-y-4">
 
-          {reports.length === 0 ? (
+          {loading || error ? null : reports.length === 0 ? (
 
             <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
               <p className="text-4xl mb-3">📋</p>
@@ -101,8 +129,10 @@ function MyReports({ reports, onBack, onLogout, onNewReport }) {
                 <div className="flex justify-between items-center gap-2 mb-3">
 
                   <p className="text-xs text-kwift-grey">
-                    #{report.id}
-                  </p>
+  #{report.id.startsWith("RPT-")
+    ? report.id
+    : `RPT-${report.id.slice(0, 8).toUpperCase()}`}
+</p>
 
                   <span className="bg-amber-100 text-amber-800 text-xs font-medium px-3 py-1 rounded-full">
                     {report.status}

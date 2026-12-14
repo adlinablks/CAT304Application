@@ -4,11 +4,25 @@ function VideoPreview({ video, onRemove }) {
   const [preview, setPreview] = useState("");
 
   useEffect(() => {
+
+  // Video already stored in Supabase
+  if (video?.url) {
+    setPreview(video.url);
+    return;
+  }
+
+  // Video selected from the user's device
+  if (video instanceof Blob) {
     const url = URL.createObjectURL(video);
+
     setPreview(url);
 
     return () => URL.revokeObjectURL(url);
-  }, [video]);
+  }
+
+  setPreview("");
+
+}, [video]);
 
   return (
     <div className="relative">

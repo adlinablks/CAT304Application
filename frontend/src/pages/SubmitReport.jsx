@@ -26,6 +26,8 @@ const [audio, setAudio] = useState(null);
 const [showRecorder, setShowRecorder] = useState(false);
 const [isRecording, setIsRecording] = useState(false);
 
+const [isSubmitting, setIsSubmitting] = useState(false);
+
   const categories = [
     "Landslide",
     "Burst Pipe",
@@ -151,8 +153,10 @@ function removeAudio() {
 }
 
   // Validate and submit report
-function handleSubmit(event) {
+async function handleSubmit(event) {
   event.preventDefault();
+
+  if (isSubmitting) return;
 
   if (isRecording) {
     setMessage("Please finish your voice recording first.");
@@ -169,21 +173,38 @@ function handleSubmit(event) {
     return;
   }
 
-  onSubmitReport({
-    category: category,
-    description: description.trim(),
+  setMessage("");
+  setIsSubmitting(true);
 
-    latitude: location.latitude,
-    longitude: location.longitude,
+  try {
 
-    locationName: location.name || "Selected Location",
-    locationAddress: location.address || "",
-    locationDetails: locationDetails.trim(),
+    await onSubmitReport({
+      category: category,
+      description: description.trim(),
 
-    photos: photos,
-    video: video,
-    audio: audio
-  });
+      latitude: location.latitude,
+      longitude: location.longitude,
+
+      locationName: location.name || "Selected Location",
+      locationAddress: location.address || "",
+      locationDetails: locationDetails.trim(),
+
+      photos: photos,
+      video: video,
+      audio: audio
+    });
+
+  } catch (error) {
+
+    setMessage(
+      error.message || "Report submission failed. Please try again."
+    );
+
+  } finally {
+
+    setIsSubmitting(false);
+
+  }
 }
 
   return (
@@ -204,11 +225,13 @@ function handleSubmit(event) {
     </div>
 
     <button
-      onClick={onBack}
-      className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg"
-    >
-      Back to Infrastructure Report
-    </button>
+  type="button"
+  onClick={onBack}
+  disabled={isSubmitting}
+  className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  Back to Infrastructure Report
+</button>
 
   </div>
 </header>
@@ -517,12 +540,14 @@ function handleSubmit(event) {
           {/* Submit Button */}
           <button
   type="submit"
-  disabled={isRecording}
+  disabled={isRecording || isSubmitting}
   className="w-full bg-kwift-yellow text-kwift-black font-semibold rounded-lg p-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 >
-  {isRecording
-    ? "Finish Recording First"
-    : "Submit Report"}
+  {isSubmitting
+    ? "Submitting Report..."
+    : isRecording
+      ? "Finish Recording First"
+      : "Submit Report"}
 </button>
 
         </form>
