@@ -32,7 +32,7 @@ function AdminFloodPrediction({ onBack }) {
 
       setLoading(true);
       setError("");
-      setData(null);
+
 
       try {
 
@@ -94,7 +94,7 @@ function AdminFloodPrediction({ onBack }) {
 
   // Calculate positive target percentage
   const positivePercentage =
-    data && data.dataset.training_ready_records > 0
+    data?.dataset && data.dataset.training_ready_records > 0
       ? (data.dataset.positive_records /
          data.dataset.training_ready_records) * 100
       : 0;
@@ -157,7 +157,7 @@ function AdminFloodPrediction({ onBack }) {
         </section>
 
         {/* Loading Message */}
-        {loading && (
+        {loading && !data && (
           <div className="bg-white border border-kwift-border rounded-xl p-10 text-center">
             <p className="text-kwift-grey">
               Retrieving machine learning model information...
@@ -180,7 +180,13 @@ function AdminFloodPrediction({ onBack }) {
           </div>
         )}
 
-        {!loading && !error && data && (
+        {!loading && !error && data?.status !== "Available" && (
+          <div role="alert" className="bg-red-50 text-red-700 rounded-xl p-6">
+            {data?.message || "Model status unavailable."}
+          </div>
+        )}
+
+        {!error && data?.status === "Available" && (
           <>
 
             {/* Model Overview */}
@@ -230,6 +236,18 @@ function AdminFloodPrediction({ onBack }) {
                 <div>
                   <p className="text-sm text-kwift-grey">Target Definition</p>
                   <p className="font-bold mt-1">{data.target_definition}</p>
+                </div>
+
+                <div>
+                  <p className="text-sm text-kwift-grey">Active Dataset Version</p>
+                  <p className="font-bold mt-1 break-all">{data.dataset_version}</p>
+                </div>
+
+                <div>
+                  <p className="text-sm text-kwift-grey">Trained At</p>
+                  <p className="font-bold mt-1">
+                    {data.trained_at ? new Date(data.trained_at).toLocaleString("en-MY") : "Not recorded"}
+                  </p>
                 </div>
 
               </div>
@@ -291,9 +309,11 @@ function AdminFloodPrediction({ onBack }) {
               </h3>
 
               <p className="text-sm text-kwift-grey mt-2">
-                Statistics from the current dataset files.
+                Statistics source: {data.dataset_statistics_source}.
               </p>
 
+              {data.dataset ? (
+              <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6">
 
                 <StatCard
@@ -349,12 +369,12 @@ function AdminFloodPrediction({ onBack }) {
                 <div className="flex flex-wrap justify-between gap-3 mt-4">
 
                   <p className="text-sm text-green-700">
-                    ● Negative records:{" "}
+                    Negative records:{" "}
                     {formatNumber(data.dataset.negative_records)}
                   </p>
 
                   <p className="text-sm text-amber-700">
-                    ● Positive records:{" "}
+                    Positive records:{" "}
                     {formatNumber(data.dataset.positive_records)}
                   </p>
 
@@ -367,6 +387,10 @@ function AdminFloodPrediction({ onBack }) {
 
               </div>
 
+              </>
+              ) : (
+                <p className="text-sm text-kwift-grey mt-4">Dataset statistics unavailable.</p>
+              )}
             </section>
 
             {/* Technical Information */}
@@ -403,8 +427,8 @@ function AdminFloodPrediction({ onBack }) {
               }`}>
 
                 {data.sklearn_version === data.current_sklearn_version
-                  ? "✓ Scikit-learn versions match"
-                  : "⚠ Scikit-learn version mismatch"}
+                  ? "Scikit-learn versions match"
+                  : "Scikit-learn version mismatch"}
 
               </p>
 
@@ -431,13 +455,20 @@ function AdminFloodPrediction({ onBack }) {
             <DatasetUpload />
 
             {/* Saved Dataset Versions */}
-            <DatasetVersions />
+            <DatasetVersions
+              activeVersion={data.dataset_version}
+              statusLoading={loading}
+              onActivated={() => {
+                setLoading(true);
+                setRefreshCount(previous => previous + 1);
+              }}
+            />
 
             {/* Important Notice */}
             <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
 
               <h3 className="font-bold text-kwift-black">
-                ℹ️ Important Notice
+                Important Notice
               </h3>
 
               <p className="text-sm text-kwift-grey mt-3 leading-6">

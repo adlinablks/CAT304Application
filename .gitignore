@@ -26,3 +26,6 @@ backend/reset_password.py
 
 # Uploaded candidate flood datasets
 /machine_learning/data/candidates/
+
+# Locally activated flood models
+/machine_learning/models/runtime/

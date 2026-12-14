@@ -1,3 +1,6 @@
+from machine_learning.model_activation import activate_candidate
+from machine_learning.retrain_candidate import retrain_candidate
+from threading import Lock
 from machine_learning.dataset_manager import (
     save_candidate_dataset,
     list_candidate_datasets
@@ -17,6 +20,7 @@ import math
 
 # Create a Blueprint for the Flood Prediction Module
 flood_bp = Blueprint("flood", __name__)
+retraining_lock = Lock()
 
 # Required weather features
 FEATURES = [
@@ -332,4 +336,151 @@ def get_saved_datasets():
 
         return jsonify({
             "error": "Unable to retrieve saved datasets"
+        }), 500
+
+# Retrain model using a saved candidate dataset
+@flood_bp.route("/retrain-model", methods=["POST"])
+def retrain_model():
+
+    try:
+        # Verify administrator permission
+        access_error = check_admin_access()
+
+        if access_error is not None:
+            return access_error
+
+        # Verify request origin
+        if request.headers.get("Origin") not in [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]:
+            return jsonify({
+                "error": "Request origin not allowed"
+            }), 403
+
+        # Retrieve dataset version
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+            return jsonify({
+                "error": "Invalid request"
+            }), 400
+
+        version_id = data.get("version_id")
+
+        if not isinstance(version_id, str) or not version_id:
+            return jsonify({
+                "error": "Dataset version ID is required"
+            }), 400
+
+        # Prevent simultaneous retraining in this process
+        if not retraining_lock.acquire(blocking=False):
+            return jsonify({
+                "error": "Model retraining is already in progress"
+            }), 409
+
+        try:
+            result = retrain_candidate(version_id)
+        finally:
+            retraining_lock.release()
+
+        return jsonify(result), 200
+
+    except FileNotFoundError:
+
+        return jsonify({
+            "error": "Candidate dataset not found"
+        }), 404
+
+    except ValueError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Model retraining failed"
+        )
+
+        return jsonify({
+            "error": "Unable to retrain model"
+        }), 500
+
+
+# Activate a trained candidate model
+@flood_bp.route("/activate-model", methods=["POST"])
+def activate_model():
+
+    try:
+        # Verify administrator permission
+        access_error = check_admin_access()
+
+        if access_error is not None:
+            return access_error
+
+        # Verify request origin
+        if request.headers.get("Origin") not in [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]:
+            return jsonify({
+                "error": "Request origin not allowed"
+            }), 403
+
+        # Retrieve dataset version
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+            return jsonify({
+                "error": "Invalid request"
+            }), 400
+
+        version_id = data.get("version_id")
+
+        if not isinstance(version_id, str) or not version_id:
+            return jsonify({
+                "error": "Dataset version ID is required"
+            }), 400
+
+        # Require explicit activation confirmation
+        if data.get("confirm") is not True:
+            return jsonify({
+                "error": "Activation confirmation is required"
+            }), 400
+
+        # Prevent simultaneous retraining and activation
+        if not retraining_lock.acquire(blocking=False):
+            return jsonify({
+                "error": "Another model operation is in progress"
+            }), 409
+
+        try:
+            result = activate_candidate(version_id)
+        finally:
+            retraining_lock.release()
+
+        return jsonify(result), 200
+
+    except FileNotFoundError:
+
+        return jsonify({
+            "error": "Trained candidate model not found"
+        }), 404
+
+    except ValueError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Model activation failed"
+        )
+
+        return jsonify({
+            "error": "Unable to activate model"
         }), 500

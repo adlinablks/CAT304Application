@@ -1,15 +1,64 @@
-
 import { useState, useEffect } from "react";
 
-const API_URL =
-  "http://localhost:5000/api/flood/datasets";
+const API_BASE = "http://localhost:5000/api/flood";
+const API_URL = `${API_BASE}/datasets`;
 
-function DatasetVersions() {
+function DatasetVersions({ activeVersion, onActivated, statusLoading }) {
 
   const [datasets, setDatasets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
+  const [trained, setTrained] = useState({});
+  const [operation, setOperation] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function runModelAction(versionId, action) {
+    if (operation || statusLoading) return;
+
+    if (action === "activate-model" && !window.confirm(
+      "Activate this experimental model? Future predictions will use it. " +
+      "Review the evaluation results first."
+    )) return;
+
+    setOperation({ versionId, action });
+    setActionError("");
+    setMessage("");
+
+    if (action === "retrain-model") {
+      setTrained(previous => ({ ...previous, [versionId]: null }));
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/${action}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version_id: versionId,
+          ...(action === "activate-model" ? { confirm: true } : {})
+        })
+      });
+
+      const result = await response.json();
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.error || "Model operation failed.");
+      }
+
+      if (action === "retrain-model") {
+        setTrained(previous => ({ ...previous, [versionId]: result }));
+        setMessage("Retraining completed. Review the metrics before activation.");
+      } else {
+        setMessage("Model activated successfully. Refreshing model status.");
+        onActivated();
+      }
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setOperation(null);
+    }
+  }
 
   // Retrieve saved dataset versions
   useEffect(() => {
@@ -71,7 +120,7 @@ function DatasetVersions() {
 
         <button
           onClick={() => setRefreshCount(previous => previous + 1)}
-          disabled={loading}
+          disabled={loading || !!operation || statusLoading}
           className="bg-kwift-yellow text-kwift-black font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
         >
           Refresh
@@ -80,9 +129,21 @@ function DatasetVersions() {
       </div>
 
       <p className="text-sm text-kwift-grey mt-3">
-        View previously saved candidate datasets.
+        View, retrain and activate saved candidate datasets.
         Refresh the list after saving a new dataset.
       </p>
+
+      {actionError && (
+        <div role="alert" className="bg-red-50 text-red-700 rounded-lg p-4 mt-5">
+          {actionError}
+        </div>
+      )}
+
+      {message && (
+        <div role="status" className="bg-green-50 text-green-700 rounded-lg p-4 mt-5">
+          {message}
+        </div>
+      )}
 
       {/* Loading Message */}
       {loading && (
@@ -123,7 +184,17 @@ function DatasetVersions() {
             Total saved datasets: {datasets.length}
           </p>
 
-          {datasets.map(dataset => (
+          {datasets.map(dataset => {
+            const versionId = dataset.version_id;
+            const isActive = activeVersion === versionId;
+            const result = trained[versionId];
+            const isTraining = operation?.versionId === versionId &&
+              operation.action === "retrain-model";
+            const isActivating = operation?.versionId === versionId &&
+              operation.action === "activate-model";
+            const disabled = !!operation || statusLoading || isActive;
+
+            return (
 
             <div
               key={dataset.version_id}
@@ -137,7 +208,7 @@ function DatasetVersions() {
                 </h4>
 
                 <span className="bg-amber-100 text-amber-700 text-xs font-semibold px-3 py-1 rounded-full">
-                  {dataset.status}
+                  {isActive ? "Active" : result ? "Trained" : dataset.status}
                 </span>
 
               </div>
@@ -195,17 +266,55 @@ function DatasetVersions() {
               </div>
 
               <p className="text-sm text-green-700 mt-5">
-                ✓ Dataset validation passed
+                Dataset validation passed
               </p>
 
               <p className="text-xs text-kwift-grey mt-2">
-                Saved as a candidate dataset.
-                Not activated for model predictions.
+                {isActive
+                  ? "Used by the currently active model."
+                  : "Candidate dataset. Not active for predictions."}
               </p>
 
-            </div>
+              {result && (
+                <div className="bg-gray-50 rounded-lg p-4 mt-5">
+                  <h5 className="font-bold">Candidate Model Evaluation</h5>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3 text-sm">
+                    <p>Accuracy: <strong>{(result.metrics.accuracy * 100).toFixed(2)}%</strong></p>
+                    <p>Precision: <strong>{(result.metrics.precision * 100).toFixed(2)}%</strong></p>
+                    <p>Recall: <strong>{(result.metrics.recall * 100).toFixed(2)}%</strong></p>
+                    <p>F1-score: <strong>{result.metrics.f1_score.toFixed(4)}</strong></p>
+                    <p>F2-score: <strong>{result.metrics.f2_score.toFixed(4)}</strong></p>
+                  </div>
+                  <p className="text-xs text-kwift-grey mt-3">
+                    Training records: {result.training_records.toLocaleString("en-MY")} | Testing records: {result.testing_records.toLocaleString("en-MY")}
+                  </p>
+                  <p className="text-xs text-kwift-grey mt-2">
+                    Historical metrics may use different test periods and do not establish real-world flood forecasting reliability.
+                  </p>
+                </div>
+              )}
 
-          ))}
+              <div className="flex flex-wrap gap-3 mt-5">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => runModelAction(versionId, "retrain-model")}
+                  className="bg-kwift-yellow text-kwift-black font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {isTraining ? "Retraining..." : "Retrain Model"}
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled || !result}
+                  onClick={() => runModelAction(versionId, "activate-model")}
+                  className="bg-kwift-black text-white font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {isActivating ? "Activating..." : isActive ? "Active Model" : "Activate Model"}
+                </button>
+              </div>
+            </div>
+            );
+          })}
 
         </div>
 
