@@ -1,10 +1,21 @@
 import { useState } from "react";
 import InfrastructureReport from "./InfrastructureReport";
+import FloodPrediction from "./FloodPrediction";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
 
   const [activeModule, setActiveModule] = useState(null);
 
+  // Module 1 - Flood Prediction
+  if (activeModule === "flood") {
+    return (
+      <FloodPrediction
+        onBack={() => setActiveModule(null)}
+      />
+    );
+  }
+
+  // Module 2 - Infrastructure Report
   if (activeModule === "02") {
     return (
       <InfrastructureReport
@@ -14,7 +25,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
       />
     );
   }
-
+  
   const modules = [
     {
       icon: "🌧️",
@@ -174,6 +185,14 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                 <p className="text-sm text-kwift-grey mt-3 leading-6">
                   {module.description}
                 </p>
+                {module.number === "01" && (
+                  <button
+                    onClick={() => setActiveModule("flood")}
+                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
+                  >     
+                    View Flood Prediction →
+                  </button>
+                )}
 
                 {module.number === "02" && (
   <button
