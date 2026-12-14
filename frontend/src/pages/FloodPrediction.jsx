@@ -1,3 +1,4 @@
+import FloodPushNotifications from "../components/FloodPushNotifications";
 import { useState, useEffect } from "react";
 import FloodAlert from "../components/FloodAlert";
 import FloodNotificationHistory from "../components/FloodNotificationHistory";
@@ -401,6 +402,10 @@ function FloodPrediction({ onBack }) {
 
           </>
         )}
+
+        <FloodPushNotifications />
+
+        <FloodNotificationHistory refreshCount={refreshCount} />  
 
         <FloodNotificationHistory refreshCount={refreshCount} />
 
