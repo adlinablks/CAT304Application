@@ -3,7 +3,12 @@ import { useEffect, useState } from "react";
 
 const API_URL = "http://localhost:5000/api/admin";
 
-function AdminDashboard({ user, onLogout, onManageActivities }) {
+function AdminDashboard({
+  user,
+  onLogout,
+  onManageActivities,
+  onManageInfrastructure
+}) {
   const [showFlood, setShowFlood] = useState(false);
   const [registrations, setRegistrations] = useState([]);
   const [statistics, setStatistics] = useState(null);
@@ -245,12 +250,22 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
           >
             Manage Volunteer Activities →
           </button>
-          <button
-            onClick={() => setShowFlood(true)}
-            className="mt-5 ml-3 bg-kwift-black text-white px-6 py-3 rounded-lg font-semibold hover:opacity-80"
-          >
-            Manage Flood Prediction →
-          </button>
+          
+{/* Manage Flood Prediction Button */}
+<button
+  onClick={() => setShowFlood(true)}
+  className="mt-5 ml-3 bg-kwift-black text-white px-6 py-3 rounded-lg font-semibold hover:opacity-80"
+>
+  Manage Flood Prediction →
+</button>
+
+{/* Manage Infrastructure Reports Button */}
+<button
+  onClick={onManageInfrastructure}
+  className="mt-5 ml-3 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
+>
+  Manage Infrastructure Reports →
+</button>
 
         </div>
 

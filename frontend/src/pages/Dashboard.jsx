@@ -1,14 +1,27 @@
 
 import { useState } from "react";
 import FloodPrediction from "./FloodPrediction";
+import InfrastructureReport from "./InfrastructureReport";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
   const [activeModule, setActiveModule] = useState(null);
 
+  // Module 1 - Flood Prediction
   if (activeModule === "flood") {
     return (
       <FloodPrediction
         onBack={() => setActiveModule(null)}
+      />
+    );
+  }
+
+  // Module 2 - Infrastructure Maintenance
+  if (activeModule === "02") {
+    return (
+      <InfrastructureReport
+        user={user}
+        onBack={() => setActiveModule(null)}
+        onLogout={onLogout}
       />
     );
   }
@@ -146,6 +159,8 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
               const handleModuleClick =
                 module.number === "01"
                   ? () => setActiveModule("flood")
+                  : module.number === "02"
+                  ? () => setActiveModule("02")
                   : module.number === "04"
                   ? onVolunteerClick
                   : undefined;
@@ -197,6 +212,12 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                   {module.number === "01" && (
                     <p className="mt-6 text-kwift-red font-semibold hover:underline">
                       View Flood Prediction →
+                    </p>
+                  )}
+
+                  {module.number === "02" && (
+                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
+                      Report an Issue →
                     </p>
                   )}
 
