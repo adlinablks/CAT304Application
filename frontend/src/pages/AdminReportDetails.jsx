@@ -87,7 +87,7 @@ function AdminReportDetails({ reportId, onBack }) {
     }
   }
 
-  // Retrieve authorities from Module 3
+  // Retrieve authorities from the authority directory
   async function loadAuthorities() {
 
     try {

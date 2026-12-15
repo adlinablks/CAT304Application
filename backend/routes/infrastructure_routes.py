@@ -17,6 +17,10 @@ from services.infrastructure_storage import (
     delete_media
 )
 
+from models.infrastructure_model import get_resident_report_tracking
+
+from services.recaptcha_service import verify_recaptcha
+
 infrastructure_bp = Blueprint("infrastructure", __name__)
 
 
@@ -170,7 +174,7 @@ def submit_report():
         + [(audio, "audio") for audio in audio_files]
     )
 
-    # Validate all files before uploading
+        # Validate all files before uploading
     try:
         for file, media_type in attachments:
             validate_media(file, media_type)
@@ -178,6 +182,14 @@ def submit_report():
     except ValueError as error:
         return jsonify({
             "message": str(error)
+        }), 400
+
+    # Verify reCAPTCHA before saving or uploading anything
+    captcha_token = data.get("captcha_token", "")
+
+    if not verify_recaptcha(captcha_token):
+        return jsonify({
+            "message": "Security verification failed. Please complete reCAPTCHA again."
         }), 400
 
     # Prepare report data
@@ -335,4 +347,45 @@ def report_details(report_id):
 
         return jsonify({
             "message": "Unable to retrieve report details"
+        }), 500
+
+    # Retrieve resident report tracking information
+
+@infrastructure_bp.route(
+    "/reports/<uuid:report_id>/tracking",
+    methods=["GET"]
+)   
+def resident_report_tracking(report_id):
+
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return jsonify({
+            "message": "Authentication required."
+        }), 401
+
+    try:
+
+        tracking = get_resident_report_tracking(
+            str(report_id),
+            user_id
+        )
+
+        if not tracking:
+            return jsonify({
+                "message": "Report not found."
+            }), 404
+
+        return jsonify({
+            "tracking": tracking
+        }), 200
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Failed to retrieve report tracking."
+        )
+
+        return jsonify({
+            "message": "Unable to retrieve report tracking."
         }), 500

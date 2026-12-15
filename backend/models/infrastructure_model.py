@@ -163,3 +163,67 @@ def create_report_with_media(
 
     finally:
         connection.close()
+
+        # Retrieve report workflow information for the report owner
+def get_resident_report_tracking(report_id, user_id):
+    connection = get_db_connection()
+
+    try:
+        report = connection.execute("""
+            SELECT
+                r.id,
+                r.status,
+                r.priority,
+                r.created_at,
+                r.verified_at,
+                r.assigned_at,
+                r.acknowledged_at,
+                r.resolved_at,
+                r.rejection_reason,
+                r.repair_notes,
+                r.updated_at,
+                a.name AS authority_name
+            FROM public.infrastructure_reports r
+            LEFT JOIN public.authorities_locations a
+                ON r.assigned_authority_id = a.id
+            WHERE r.id = ?
+                AND r.user_id = ?
+        """, (report_id, user_id)).fetchone()
+
+        if not report:
+            return None
+
+        result = dict(report)
+
+        updates = connection.execute("""
+            SELECT
+                h.id,
+                h.action,
+                h.previous_status,
+                h.new_status,
+                CASE
+                    WHEN h.action IN (
+                        'Progress Updated',
+                        'Resolved',
+                        'Rejected'
+                    )
+                    THEN h.notes
+                    ELSE NULL
+                END AS notes,
+                h.created_at
+            FROM public.infrastructure_report_updates h
+            JOIN public.infrastructure_reports r
+                ON h.report_id = r.id
+            WHERE h.report_id = ?
+                AND r.user_id = ?
+            ORDER BY h.created_at, h.id
+        """, (report_id, user_id)).fetchall()
+
+        result["updates"] = [
+            dict(update) for update in updates
+        ]
+
+        return result
+
+    finally:
+        connection.close()

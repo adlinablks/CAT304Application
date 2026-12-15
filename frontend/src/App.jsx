@@ -9,6 +9,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminActivities from "./pages/AdminActivities";
 import AdminInfrastructureReports from "./pages/AdminInfrastructureReports";
 import AdminReportDetails from "./pages/AdminReportDetails";
+import AuthorityDashboard from "./pages/AuthorityDashboard";
 
 // MODULE 03 - Authorities Locator
 import AuthoritiesLocator from "./pages/AuthoritiesLocator";
@@ -87,6 +88,16 @@ function App() {
       />
     );
   }
+
+  // Authority Staff Dashboard
+if (user.role === "authority") {
+  return (
+    <AuthorityDashboard
+      user={user}
+      onLogout={handleLogout}
+    />
+  );
+}
 
   // Admin Activity Management
   if (user.role === "admin" && currentPage === "admin-activities") {
