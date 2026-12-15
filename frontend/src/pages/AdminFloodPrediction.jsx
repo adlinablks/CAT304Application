@@ -100,48 +100,20 @@ function AdminFloodPrediction({ onBack }) {
       : 0;
 
   return (
-    <div className="min-h-screen bg-kwift-cream">
+    <div>
 
-      {/* Navigation Bar */}
-      <header className="bg-white border-b border-kwift-border">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex flex-wrap gap-4 justify-between items-center">
-
-          <div>
-            <h1 className="text-3xl font-bold text-kwift-black">
-              KWIFT<span className="text-kwift-yellow">.</span>
-            </h1>
-
-            <p className="text-xs text-kwift-grey mt-1">
-              Kuching Water Infrastructure & Flood Tracking
-            </p>
-          </div>
-
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="bg-kwift-black text-white px-5 py-2 rounded-lg hover:opacity-80 transition"
-            >
-              Back to Admin Dashboard
-            </button>
-          )}
-
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-6 py-12">
-
-        {/* Page Heading */}
+            {/* Page Heading */}
         <section className="mb-8">
 
-          <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
-            Administrator Panel
+          <p className="text-kwift-red font-semibold text-sm uppercase tracking-wider">
+            Administration
           </p>
 
-          <h2 className="text-3xl md:text-4xl font-bold text-kwift-black mt-3">
+          <h2 className="text-3xl font-bold mt-2">
             Flood Prediction Management
           </h2>
 
-          <p className="text-kwift-grey mt-3">
+          <p className="text-kwift-grey mt-2">
             Monitor machine learning model performance,
             technical information and historical datasets.
           </p>
@@ -453,12 +425,7 @@ function AdminFloodPrediction({ onBack }) {
           </>
         )}
 
-        {/* Footer */}
-        <footer className="text-center text-xs text-kwift-grey mt-16 pb-6">
-          © 2026 KWIFT | Sarawak, Malaysia
-        </footer>
 
-      </main>
     </div>
   );
 }

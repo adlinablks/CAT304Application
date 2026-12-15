@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import FloodPrediction from "./FloodPrediction";
 
@@ -11,34 +12,41 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
       />
     );
   }
+
   const modules = [
     {
       icon: "🌧️",
       title: "Flood Monitoring",
       description:
         "Monitor water levels, receive flood alerts and stay informed about potential flood risks.",
-      number: "01"
+      number: "01",
+      action: "View Flood Prediction",
+      onClick: () => setActiveModule("flood")
     },
     {
       icon: "🔧",
       title: "Infrastructure Maintenance",
       description:
         "Submit maintenance requests and report water infrastructure problems with photos.",
-      number: "02"
+      number: "02",
+      action: "Explore Maintenance"
     },
     {
       icon: "💧",
       title: "Clean Water Centres",
       description:
         "Find clean water distribution centres and access important water supply information.",
-      number: "03"
+      number: "03",
+      action: "Find Water Centres"
     },
     {
       icon: "🤝",
       title: "Volunteer Registration",
       description:
         "Join community response activities and register to support flood-affected communities.",
-      number: "04"
+      number: "04",
+      action: "Explore Activities",
+      onClick: onVolunteerClick
     }
   ];
 
@@ -123,6 +131,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
 
         {/* KWIFT Modules */}
         <section>
+
           <div className="mb-6">
             <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
               Explore KWIFT
@@ -142,15 +151,10 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
             {modules.map((module) => (
               <div
                 key={module.number}
-                onClick={
-                  module.number === "04"
-                    ? onVolunteerClick
-                    : undefined
-                }
-                className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
-                  module.number === "04" ? "cursor-pointer" : ""
-                }`}
+                className="bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition flex flex-col"
               >
+
+                {/* Module Icon and Number */}
                 <div className="flex justify-between items-start">
 
                   <div className="text-4xl">
@@ -163,27 +167,25 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
 
                 </div>
 
+                {/* Module Information */}
                 <h4 className="text-xl font-bold text-kwift-black mt-5">
                   {module.title}
                 </h4>
 
-                <p className="text-sm text-kwift-grey mt-3 leading-6">
+                <p className="text-sm text-kwift-grey mt-3 leading-6 min-h-[72px]">
                   {module.description}
                 </p>
-                {module.number === "01" && (
-                  <button
-                    onClick={() => setActiveModule("flood")}
-                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
-                  >     
-                    View Flood Prediction →
-                  </button>
-                )}
 
-                {module.number === "04" && (
-                  <p className="text-sm font-semibold text-kwift-red mt-5">
-                    Explore Activities →
-                  </p>
-                )}
+                {/* Consistent Action Button */}
+                <div className="mt-auto pt-6">
+                  <button
+                    onClick={module.onClick}
+                    className="w-full bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:bg-kwift-red hover:text-white transition-all duration-300 flex justify-center items-center gap-2"
+                  >
+                    {module.action}
+                    <span>→</span>
+                  </button>
+                </div>
 
               </div>
             ))}
