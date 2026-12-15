@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import ReCAPTCHA from "react-google-recaptcha";
 import LocationPicker from "./LocationPicker";
 import PhotoPreview from "./PhotoPreview";
 import VideoPreview from "./VideoPreview";
@@ -27,6 +28,9 @@ const [showRecorder, setShowRecorder] = useState(false);
 const [isRecording, setIsRecording] = useState(false);
 
 const [isSubmitting, setIsSubmitting] = useState(false);
+
+const [captchaToken, setCaptchaToken] = useState(null);
+const captchaRef = useRef(null);
 
   const categories = [
     "Landslide",
@@ -169,12 +173,17 @@ async function handleSubmit(event) {
   }
 
   if (!location) {
-    setMessage("Please select the incident location.");
-    return;
-  }
+  setMessage("Please select the incident location.");
+  return;
+}
 
-  setMessage("");
-  setIsSubmitting(true);
+if (!captchaToken) {
+  setMessage("Please complete the reCAPTCHA verification.");
+  return;
+}
+
+setMessage("");
+setIsSubmitting(true);
 
   try {
 
@@ -191,7 +200,8 @@ async function handleSubmit(event) {
 
       photos: photos,
       video: video,
-      audio: audio
+      audio: audio,
+      captchaToken: captchaToken
     });
 
   } catch (error) {
@@ -200,11 +210,13 @@ async function handleSubmit(event) {
       error.message || "Report submission failed. Please try again."
     );
 
-  } finally {
+} finally {
 
-    setIsSubmitting(false);
+  setIsSubmitting(false);
+  setCaptchaToken(null);
+  captchaRef.current?.reset();
 
-  }
+}
 }
 
   return (
@@ -530,6 +542,37 @@ async function handleSubmit(event) {
 
 </div>
 
+{/* reCAPTCHA Verification */}
+<div className="border-t border-kwift-border pt-5">
+
+  <label className="block font-medium mb-2">
+    Security Verification *
+  </label>
+
+  <p className="text-sm text-kwift-grey mb-4">
+    Please verify that you are not a robot before submitting
+    your report.
+  </p>
+
+  <ReCAPTCHA
+    ref={captchaRef}
+    sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+    onChange={(token) => {
+      setCaptchaToken(token);
+      setMessage("");
+    }}
+    onExpired={() => {
+      setCaptchaToken(null);
+      setMessage("Verification expired. Please verify again.");
+    }}
+    onErrored={() => {
+      setCaptchaToken(null);
+      setMessage("Unable to load reCAPTCHA. Please try again.");
+    }}
+  />
+
+</div>
+
           {/* Error Message */}
           {message && (
             <p role="alert" className="text-kwift-red text-sm">
@@ -540,7 +583,7 @@ async function handleSubmit(event) {
           {/* Submit Button */}
           <button
   type="submit"
-  disabled={isRecording || isSubmitting}
+  disabled={isRecording || isSubmitting || !captchaToken}
   className="w-full bg-kwift-yellow text-kwift-black font-semibold rounded-lg p-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 >
   {isSubmitting

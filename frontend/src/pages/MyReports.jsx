@@ -1,6 +1,16 @@
 import PhotoPreview from "./PhotoPreview";
 import VideoPreview from "./VideoPreview";
 import AudioPreview from "./AudioPreview";
+import ReportTracking from "../components/ReportTracking";
+
+const STATUS_COLORS = {
+  "Pending Review": "bg-amber-100 text-amber-800",
+  Verified: "bg-purple-100 text-purple-800",
+  Assigned: "bg-blue-100 text-blue-800",
+  "In Progress": "bg-orange-100 text-orange-800",
+  Resolved: "bg-green-100 text-green-800",
+  Rejected: "bg-red-100 text-red-800",
+};
 
 function MyReports({
   reports,
@@ -17,7 +27,11 @@ function MyReports({
     (report) => report.status === "Resolved"
   ).length;
 
-  const activeReports = totalReports - resolvedReports;
+  const activeReports = reports.filter(
+  (report) =>
+    report.status !== "Resolved" &&
+    report.status !== "Rejected"
+).length;
 
   return (
     <div className="min-h-screen bg-kwift-cream">
@@ -134,9 +148,14 @@ function MyReports({
     : `RPT-${report.id.slice(0, 8).toUpperCase()}`}
 </p>
 
-                  <span className="bg-amber-100 text-amber-800 text-xs font-medium px-3 py-1 rounded-full">
-                    {report.status}
-                  </span>
+                  <span
+  className={`text-xs font-medium px-3 py-1 rounded-full ${
+    STATUS_COLORS[report.status] ||
+    "bg-gray-100 text-gray-700"
+  }`}
+>
+  {report.status}
+</span>
 
                 </div>
 
@@ -242,12 +261,15 @@ function MyReports({
 )}
 
                 <p className="text-xs text-kwift-grey mt-4">
-                  {report.date}
+                {report.date}
                 </p>
 
-              </div>
+{/* Report Progress Tracking */}
+<ReportTracking reportId={report.id} />
 
-            ))
+</div>
+
+))
 
           )}
 

@@ -26,6 +26,7 @@ from routes.volunteer_routes import volunteer_bp
 from routes.admin_routes import admin_bp
 from routes.infrastructure_routes import infrastructure_bp
 from routes.infrastructure_admin_routes import infrastructure_admin_bp
+from routes.infrastructure_authority_routes import infrastructure_authority_bp
 
 app = Flask(__name__)
 
@@ -60,6 +61,11 @@ app.register_blueprint(
 app.register_blueprint(
     infrastructure_admin_bp,
     url_prefix="/api/admin/infrastructure"
+)
+
+app.register_blueprint(
+    infrastructure_authority_bp,
+    url_prefix="/api/authority/infrastructure"
 )
 
 
