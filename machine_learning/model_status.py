@@ -1,46 +1,90 @@
+
 import json
 import joblib
 import pandas as pd
 import sklearn
 
 from pathlib import Path
+from machine_learning.model_activation import get_active_model_path
 
-# Define file locations
+
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_FILE = BASE_DIR / "models" / "flood_model.joblib"
-
 ORIGINAL_DATA = BASE_DIR / "data" / "malaysia_flood_master.csv"
-
 CLEANED_DATA = BASE_DIR / "data" / "kuching_cleaned.csv"
-
 TRAINING_DATA = BASE_DIR / "data" / "kuching_training.csv"
 
 
-# Retrieve model status information
+# Retrieve original dataset statistics
+def get_original_dataset_statistics():
+
+    original = pd.read_csv(ORIGINAL_DATA)
+    cleaned = pd.read_csv(CLEANED_DATA)
+    training = pd.read_csv(TRAINING_DATA)
+
+    cleaned["DATE"] = pd.to_datetime(cleaned["DATE"])
+
+    return {
+        "original_records": len(original),
+        "kuching_records": len(cleaned),
+        "training_ready_records": len(training),
+
+        "start_date": cleaned["DATE"].min().strftime("%Y-%m-%d"),
+        "end_date": cleaned["DATE"].max().strftime("%Y-%m-%d"),
+
+        "positive_records": int(
+            training["Flood_Next_7_Days"].sum()
+        ),
+
+        "negative_records": int(
+            (training["Flood_Next_7_Days"] == 0).sum()
+        )
+    }
+
+
+# Retrieve active model status
 def get_model_status():
 
-    # Check whether trained model exists
-    if not MODEL_FILE.exists():
+    model_file = get_active_model_path()
+
+    if not model_file.exists():
         return {
             "status": "Unavailable",
             "message": "Trained model file not found"
         }
 
-    # Load saved model and configuration
-    model_package = joblib.load(MODEL_FILE)
+    # Load active model
+    model_package = joblib.load(model_file)
 
-    # Load datasets
-    original = pd.read_csv(ORIGINAL_DATA)
-    cleaned = pd.read_csv(CLEANED_DATA)
-    training = pd.read_csv(TRAINING_DATA)
+    dataset_version = model_package.get(
+        "dataset_version", "Original"
+    )
 
-    # Convert historical dates
-    cleaned["DATE"] = pd.to_datetime(cleaned["DATE"])
+    # Retrieve statistics associated with active model
+    if "dataset_statistics" in model_package:
+
+        dataset_statistics = model_package["dataset_statistics"]
+        statistics_source = "Active model dataset"
+
+    elif dataset_version == "Original":
+
+        dataset_statistics = get_original_dataset_statistics()
+        statistics_source = "Original dataset"
+
+    else:
+
+        dataset_statistics = None
+        statistics_source = "Unavailable"
 
     # Prepare model information
     result = {
         "status": "Available",
+
+        "dataset_version": dataset_version,
+
+        "trained_at": model_package.get("trained_at"),
+
+        "dataset_statistics_source": statistics_source,
 
         "model_name": model_package["model_name"],
 
@@ -64,27 +108,7 @@ def get_model_status():
 
         "metrics": model_package["metrics"],
 
-        "dataset": {
-            "original_records": len(original),
-            "kuching_records": len(cleaned),
-            "training_ready_records": len(training),
-
-            "start_date": cleaned["DATE"].min().strftime(
-                "%Y-%m-%d"
-            ),
-
-            "end_date": cleaned["DATE"].max().strftime(
-                "%Y-%m-%d"
-            ),
-
-            "positive_records": int(
-                training["Flood_Next_7_Days"].sum()
-            ),
-
-            "negative_records": int(
-                (training["Flood_Next_7_Days"] == 0).sum()
-            )
-        }
+        "dataset": dataset_statistics
     }
 
     return result

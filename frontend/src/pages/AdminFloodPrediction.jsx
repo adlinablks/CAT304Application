@@ -7,9 +7,9 @@ const API_URL = "http://localhost:5000/api/flood/model-status";
 // Reusable information card
 function StatCard({ label, value }) {
   return (
-    <div className="bg-white border border-kwift-border rounded-xl p-6">
+    <div className="bg-kwift-cream rounded-lg p-4">
       <p className="text-sm text-kwift-grey">{label}</p>
-      <p className="text-2xl font-bold text-kwift-black mt-2">
+      <p className="text-2xl font-bold text-kwift-black mt-1 tabular-nums">
         {value}
       </p>
     </div>
@@ -32,7 +32,7 @@ function AdminFloodPrediction({ onBack }) {
 
       setLoading(true);
       setError("");
-      setData(null);
+
 
       try {
 
@@ -94,373 +94,111 @@ function AdminFloodPrediction({ onBack }) {
 
   // Calculate positive target percentage
   const positivePercentage =
-    data && data.dataset.training_ready_records > 0
+    data?.dataset && data.dataset.training_ready_records > 0
       ? (data.dataset.positive_records /
          data.dataset.training_ready_records) * 100
       : 0;
 
   return (
     <div className="min-h-screen bg-kwift-cream">
-
-      {/* Navigation Bar */}
-      <header className="bg-white border-b border-kwift-border">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex flex-wrap gap-4 justify-between items-center">
-
+      <header className="bg-kwift-black text-white px-6 sm:px-8 py-5">
+        <div className="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-kwift-black">
-              KWIFT<span className="text-kwift-yellow">.</span>
-            </h1>
-
-            <p className="text-xs text-kwift-grey mt-1">
-              Kuching Water Infrastructure & Flood Tracking
-            </p>
+            <h1 className="text-2xl font-bold">KWIFT</h1>
+            <p className="text-sm text-gray-300">Admin Flood Management</p>
           </div>
-
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="bg-kwift-black text-white px-5 py-2 rounded-lg hover:opacity-80 transition"
-            >
-              Back to Admin Dashboard
-            </button>
-          )}
-
+          {onBack && <button onClick={onBack} className="bg-kwift-yellow text-kwift-black px-5 py-2 rounded-lg font-semibold hover:opacity-90">Back to Dashboard</button>}
         </div>
       </header>
-
-      <main className="max-w-7xl mx-auto px-6 py-12">
-
-        {/* Page Heading */}
-        <section className="mb-8">
-
-          <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
-            Administrator Panel
-          </p>
-
-          <h2 className="text-3xl md:text-4xl font-bold text-kwift-black mt-3">
-            Flood Prediction Management
-          </h2>
-
-          <p className="text-kwift-grey mt-3">
-            Monitor machine learning model performance,
-            technical information and historical datasets.
-          </p>
-
-          <button
-            onClick={() => setRefreshCount(previous => previous + 1)}
-            disabled={loading}
-            className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition disabled:opacity-50"
-          >
-            {loading ? "Loading..." : "Refresh Model Status"}
+      <main className="max-w-6xl mx-auto px-6 py-10">
+        <section className="flex flex-wrap justify-between items-center gap-4 mb-6">
+          <div>
+            <p className="text-sm font-semibold text-kwift-red">Administration</p>
+            <h2 className="text-3xl font-bold mt-1">Flood Prediction Management</h2>
+          </div>
+          <button onClick={() => setRefreshCount(previous => previous + 1)} disabled={loading} className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-90 disabled:opacity-50">
+            {loading ? "Refreshing..." : "↻ Refresh Model Status"}
           </button>
-
         </section>
-
-        {/* Loading Message */}
-        {loading && (
-          <div className="bg-white border border-kwift-border rounded-xl p-10 text-center">
-            <p className="text-kwift-grey">
-              Retrieving machine learning model information...
-            </p>
-          </div>
-        )}
-
-        {/* Error Message */}
-        {!loading && error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-6">
-
-            <h3 className="font-bold text-red-700">
-              Model Status Unavailable
-            </h3>
-
-            <p className="text-red-600 mt-2">
-              {error}
-            </p>
-
-          </div>
-        )}
-
-        {!loading && !error && data && (
+        {loading && !data && <p role="status" className="bg-white border border-kwift-border rounded-xl p-6 text-center text-kwift-grey">Loading model status...</p>}
+        {!loading && error && <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 mb-6"><strong>Model status unavailable</strong><p className="text-sm mt-1">{error}</p></div>}
+        {!loading && !error && data?.status !== "Available" && <div role="alert" className="bg-red-50 text-red-700 rounded-xl p-4">{data?.message || "Model status unavailable."}</div>}
+        {!error && data?.status === "Available" && (
           <>
-
-            {/* Model Overview */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <div className="flex justify-between items-center gap-4">
-
-                <h3 className="text-xl font-bold text-kwift-black">
-                  Machine Learning Model
-                </h3>
-
-                <span className="bg-green-100 text-green-700 px-4 py-2 rounded-full text-sm font-semibold">
-                  {data.status}
-                </span>
-
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+              <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 min-w-0">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <h3 className="text-xl font-bold">Machine Learning Model</h3>
+                  <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-semibold">{data.status}</span>
+                </div>
+                <p className="text-2xl font-bold mt-4">{data.model_name}</p>
+                <p className="text-sm text-kwift-grey mt-1">📍 {data.location}, Sarawak · {data.experimental ? "Experimental" : "Standard"}</p>
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <StatCard label="Prediction horizon" value={`${data.prediction_days} days`} />
+                  <StatCard label="Decision threshold" value={`${data.threshold * 100}/100`} />
+                </div>
+                <dl className="mt-4 pt-4 border-t border-kwift-border space-y-3 text-sm">
+                  <div><dt className="text-kwift-grey">Active dataset</dt><dd className="font-semibold break-all mt-1">{data.dataset_version}</dd></div>
+                  <div><dt className="text-kwift-grey">Trained at</dt><dd className="font-semibold mt-1">{data.trained_at ? new Date(data.trained_at).toLocaleString("en-MY", { timeZone: "Asia/Kuching" }) : "Not recorded"}</dd></div>
+                  <div><dt className="text-kwift-grey">Target</dt><dd className="font-semibold mt-1">{data.target_definition}</dd></div>
+                </dl>
+              </section>
+              <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 min-w-0">
+                <h3 className="text-xl font-bold">Model Performance</h3>
+                <p className="text-sm text-kwift-grey mt-1">Historical test results</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
+                  <StatCard label="Accuracy" value={percentage(data.metrics.accuracy)} />
+                  <StatCard label="Precision" value={percentage(data.metrics.precision)} />
+                  <StatCard label="Recall" value={percentage(data.metrics.recall)} />
+                  <StatCard label="F1-score" value={data.metrics.f1_score.toFixed(4)} />
+                  <StatCard label="F2-score" value={data.metrics.f2_score.toFixed(4)} />
+                  <StatCard label="Input features" value={data.feature_count} />
+                </div>
+                <p className="text-xs text-kwift-grey mt-4">Historical metrics do not establish real-world flood forecasting reliability.</p>
+              </section>
+            </div>
+            <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 mb-5">
+              <div className="flex flex-wrap justify-between items-baseline gap-2">
+                <h3 className="text-xl font-bold">Historical Dataset</h3>
+                <p className="text-xs text-kwift-grey">Source: {data.dataset_statistics_source}</p>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Algorithm</p>
-                  <p className="font-bold mt-1">{data.model_name}</p>
+              {data.dataset ? <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                  <StatCard label="Original records" value={formatNumber(data.dataset.original_records)} />
+                  <StatCard label="Kuching records" value={formatNumber(data.dataset.kuching_records)} />
+                  <StatCard label="Training-ready records" value={formatNumber(data.dataset.training_ready_records)} />
                 </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Location</p>
-                  <p className="font-bold mt-1">{data.location}, Sarawak</p>
+                <p className="text-sm mt-4"><span className="text-kwift-grey">Historical period:</span> <strong>{data.dataset.start_date} – {data.dataset.end_date}</strong></p>
+                <div className="mt-4 pt-4 border-t border-kwift-border">
+                  <div className="flex flex-wrap justify-between items-center gap-2 text-sm"><h4 className="font-bold">Target Distribution</h4><span className="text-kwift-grey">{positivePercentage.toFixed(2)}% positive</span></div>
+                  <div className="flex h-3 rounded-full overflow-hidden bg-gray-200 mt-3" role="img" aria-label={`${positivePercentage.toFixed(2)} percent positive targets`}>
+                    <div className="bg-gray-400" style={{ width: `${100 - positivePercentage}%` }} />
+                    <div className="bg-amber-500" style={{ width: `${positivePercentage}%` }} />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 mt-2 text-sm"><span className="text-kwift-grey">● Negative: {formatNumber(data.dataset.negative_records)}</span><span className="text-amber-700">● Positive: {formatNumber(data.dataset.positive_records)}</span></div>
                 </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Prediction Horizon</p>
-                  <p className="font-bold mt-1">{data.prediction_days} days</p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Decision Threshold</p>
-                  <p className="font-bold mt-1">{data.threshold * 100} / 100</p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Model Type</p>
-                  <p className="font-bold mt-1">
-                    {data.experimental ? "Experimental" : "Standard"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">Target Definition</p>
-                  <p className="font-bold mt-1">{data.target_definition}</p>
-                </div>
-
-              </div>
-
+              </> : <p className="text-sm text-kwift-grey mt-4">Dataset statistics unavailable.</p>}
             </section>
-
-            {/* Model Performance */}
-            <section className="mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black mb-2">
-                Model Performance
-              </h3>
-
-              <p className="text-sm text-kwift-grey mb-5">
-                Preliminary evaluation results from historical testing.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-
-                <StatCard
-                  label="Accuracy"
-                  value={percentage(data.metrics.accuracy)}
-                />
-
-                <StatCard
-                  label="Precision"
-                  value={percentage(data.metrics.precision)}
-                />
-
-                <StatCard
-                  label="Recall"
-                  value={percentage(data.metrics.recall)}
-                />
-
-                <StatCard
-                  label="F1-score"
-                  value={data.metrics.f1_score.toFixed(4)}
-                />
-
-                <StatCard
-                  label="F2-score"
-                  value={data.metrics.f2_score.toFixed(4)}
-                />
-
-                <StatCard
-                  label="Input Features"
-                  value={data.feature_count}
-                />
-
-              </div>
-
-            </section>
-
-            {/* Historical Dataset Information */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black">
-                Historical Dataset Information
-              </h3>
-
-              <p className="text-sm text-kwift-grey mt-2">
-                Statistics from the current dataset files.
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6">
-
-                <StatCard
-                  label="Original Records"
-                  value={formatNumber(data.dataset.original_records)}
-                />
-
-                <StatCard
-                  label="Kuching Records"
-                  value={formatNumber(data.dataset.kuching_records)}
-                />
-
-                <StatCard
-                  label="Training-ready Records"
-                  value={formatNumber(data.dataset.training_ready_records)}
-                />
-
-              </div>
-
-              <div className="mt-6">
-
-                <p className="text-sm text-kwift-grey">
-                  Historical Data Period
-                </p>
-
-                <p className="font-bold mt-2">
-                  {data.dataset.start_date} to {data.dataset.end_date}
-                </p>
-
-              </div>
-
-              {/* Target Distribution */}
-              <div className="border-t border-kwift-border mt-6 pt-6">
-
-                <h4 className="font-bold text-kwift-black">
-                  Target Distribution
-                </h4>
-
-                <div className="flex h-4 rounded-full overflow-hidden bg-gray-200 mt-4">
-
-                  <div
-                    className="bg-green-500"
-                    style={{ width: `${100 - positivePercentage}%` }}
-                  />
-
-                  <div
-                    className="bg-amber-500"
-                    style={{ width: `${positivePercentage}%` }}
-                  />
-
-                </div>
-
-                <div className="flex flex-wrap justify-between gap-3 mt-4">
-
-                  <p className="text-sm text-green-700">
-                    ● Negative records:{" "}
-                    {formatNumber(data.dataset.negative_records)}
-                  </p>
-
-                  <p className="text-sm text-amber-700">
-                    ● Positive records:{" "}
-                    {formatNumber(data.dataset.positive_records)}
-                  </p>
-
-                </div>
-
-                <p className="text-sm text-kwift-grey mt-3">
-                  Positive target proportion:{" "}
-                  {positivePercentage.toFixed(2)}%
-                </p>
-
-              </div>
-
-            </section>
-
-            {/* Technical Information */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black">
-                Technical Information
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
-
-                <div>
-                  <p className="text-sm text-kwift-grey">
-                    Saved Scikit-learn Version
-                  </p>
-                  <p className="font-bold mt-1">{data.sklearn_version}</p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">
-                    Installed Scikit-learn Version
-                  </p>
-                  <p className="font-bold mt-1">
-                    {data.current_sklearn_version}
-                  </p>
-                </div>
-
-              </div>
-
-              <p className={`mt-4 font-medium ${
-                data.sklearn_version === data.current_sklearn_version
-                  ? "text-green-700"
-                  : "text-red-700"
-              }`}>
-
-                {data.sklearn_version === data.current_sklearn_version
-                  ? "✓ Scikit-learn versions match"
-                  : "⚠ Scikit-learn version mismatch"}
-
-              </p>
-
-              <h4 className="font-bold mt-6 mb-3">
-                Model Input Features
-              </h4>
-
-              <div className="flex flex-wrap gap-2">
-
-                {data.features.map(feature => (
-                  <span
-                    key={feature}
-                    className="bg-gray-100 text-sm px-3 py-2 rounded-lg"
-                  >
-                    {feature}
-                  </span>
-                ))}
-
-              </div>
-
-            </section>
-
-            {/* Dataset Management */}
             <DatasetUpload />
-
-            {/* Saved Dataset Versions */}
-            <DatasetVersions />
-
-            {/* Important Notice */}
-            <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
-
-              <h3 className="font-bold text-kwift-black">
-                ℹ️ Important Notice
-              </h3>
-
-              <p className="text-sm text-kwift-grey mt-3 leading-6">
-                This is an experimental rainfall-based prediction model.
-                Its historical evaluation metrics do not establish
-                real-world flood forecasting reliability.
-                Further validation against verified flood incidents
-                is required before operational deployment.
-              </p>
-
-            </section>
-
+            <DatasetVersions activeVersion={data.dataset_version} statusLoading={loading} onActivated={() => {
+              setLoading(true);
+              setRefreshCount(previous => previous + 1);
+            }} />
+            <details className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 mb-5" open={data.sklearn_version !== data.current_sklearn_version || undefined}>
+              <summary className="cursor-pointer font-bold text-lg">Technical Information <span className={`ml-2 text-xs font-semibold ${data.sklearn_version === data.current_sklearn_version ? "text-green-700" : "text-red-700"}`}>{data.sklearn_version === data.current_sklearn_version ? "Versions match" : "Version mismatch"}</span></summary>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 text-sm">
+                <div><p className="text-kwift-grey">Saved Scikit-learn version</p><p className="font-semibold">{data.sklearn_version}</p></div>
+                <div><p className="text-kwift-grey">Installed Scikit-learn version</p><p className="font-semibold">{data.current_sklearn_version}</p></div>
+              </div>
+              <h4 className="font-bold text-sm mt-4 mb-2">Model input features</h4>
+              <div className="flex flex-wrap gap-2">{data.features.map(feature => <span key={feature} className="bg-kwift-cream text-xs px-3 py-2 rounded-lg break-all">{feature}</span>)}</div>
+            </details>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900"><strong>Experimental model.</strong> Further validation against verified flood incidents is required before operational use.</div>
           </>
         )}
-
-        {/* Footer */}
-        <footer className="text-center text-xs text-kwift-grey mt-16 pb-6">
-          © 2026 KWIFT | Sarawak, Malaysia
-        </footer>
-
+        <footer className="text-center text-xs text-kwift-grey mt-10">© 2026 KWIFT</footer>
       </main>
     </div>
   );
 }
-
 export default AdminFloodPrediction;
