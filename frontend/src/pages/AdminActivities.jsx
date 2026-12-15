@@ -12,6 +12,29 @@ const emptyForm = {
   capacity: 50
 };
 
+// Convert different backend response formats into a consistent array.
+function normalizeActivities(data) {
+  let activityList = [];
+
+  if (Array.isArray(data)) {
+    activityList = data;
+  } else if (Array.isArray(data?.activities)) {
+    activityList = data.activities;
+  } else if (Array.isArray(data?.data)) {
+    activityList = data.data;
+  }
+
+  return activityList.map((activity) => ({
+    id: activity.id ?? activity.activity_id,
+    title: activity.title ?? activity.activity_title ?? "",
+    location: activity.location ?? "",
+    date: activity.date ?? "",
+    description: activity.description ?? "",
+    category: activity.category ?? "",
+    capacity: activity.capacity ?? 50
+  }));
+}
+
 function AdminActivities({ onBack }) {
   const [activities, setActivities] = useState([]);
   const [formData, setFormData] = useState(emptyForm);
@@ -27,6 +50,8 @@ function AdminActivities({ onBack }) {
 
   // Load activities
   async function loadActivities() {
+    setLoading(true);
+
     try {
       const response = await fetch(`${API_URL}/activities`, {
         credentials: "include"
@@ -34,16 +59,27 @@ function AdminActivities({ onBack }) {
 
       const data = await response.json();
 
-      if (response.ok) {
-        setActivities(data.activities);
-      } else {
-        setMessage(data.message || "Failed to load activities.");
-        setMessageType("error");
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load activities.");
       }
 
+      const normalizedActivities = normalizeActivities(data);
+
+      if (
+        !Array.isArray(data) &&
+        !Array.isArray(data?.activities) &&
+        !Array.isArray(data?.data)
+      ) {
+        console.error("Unexpected activities API response:", data);
+        throw new Error("Unexpected response format from the server.");
+      }
+
+      setActivities(normalizedActivities);
+      setMessage("");
     } catch (error) {
       console.error("Failed to load activities:", error);
-      setMessage("Unable to connect to the server.");
+      setActivities([]);
+      setMessage(error.message || "Unable to connect to the server.");
       setMessageType("error");
     } finally {
       setLoading(false);
@@ -87,7 +123,7 @@ function AdminActivities({ onBack }) {
 
     setFormData((previous) => ({
       ...previous,
-      [name]: name === "capacity" ? value : value
+      [name]: value
     }));
   }
 
@@ -128,12 +164,11 @@ function AdminActivities({ onBack }) {
         return;
       }
 
-      setMessage(data.message);
+      handleCancel();
+      setMessage(data.message || "Activity saved successfully.");
       setMessageType("success");
 
-      handleCancel();
       await loadActivities();
-
     } catch (error) {
       console.error("Failed to save activity:", error);
       setMessage("Unable to save activity. Please try again.");
@@ -160,13 +195,15 @@ function AdminActivities({ onBack }) {
 
       const data = await response.json();
 
-      setMessage(data.message);
+      setMessage(
+        data.message ||
+        (response.ok ? "Activity deleted successfully." : "Failed to delete activity.")
+      );
       setMessageType(response.ok ? "success" : "error");
 
       if (response.ok) {
         await loadActivities();
       }
-
     } catch (error) {
       console.error("Failed to delete activity:", error);
       setMessage("Unable to delete activity.");
@@ -228,11 +265,13 @@ function AdminActivities({ onBack }) {
 
         {/* Message */}
         {message && (
-          <div className={`rounded-lg p-4 mb-6 ${
-            messageType === "success"
-              ? "bg-green-100 text-green-800"
-              : "bg-red-100 text-red-700"
-          }`}>
+          <div
+            className={`rounded-lg p-4 mb-6 ${
+              messageType === "success"
+                ? "bg-green-100 text-green-800"
+                : "bg-red-100 text-red-700"
+            }`}
+          >
             {message}
           </div>
         )}
@@ -246,7 +285,6 @@ function AdminActivities({ onBack }) {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-
             {activities.map((activity) => (
               <div
                 key={activity.id}
@@ -268,7 +306,7 @@ function AdminActivities({ onBack }) {
                   <p>📍 {activity.location}</p>
                   <p>📅 {activity.date}</p>
                   <p>
-                    👥 Maximum Volunteers: {activity.capacity ?? 50}
+                    👥 Maximum Volunteers: {activity.capacity}
                   </p>
                 </div>
 
@@ -289,7 +327,6 @@ function AdminActivities({ onBack }) {
                 </div>
               </div>
             ))}
-
           </div>
         )}
 
@@ -324,7 +361,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Activity Title
                 </label>
-
                 <input
                   type="text"
                   name="title"
@@ -340,7 +376,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Location
                 </label>
-
                 <input
                   type="text"
                   name="location"
@@ -356,7 +391,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Date
                 </label>
-
                 <input
                   type="text"
                   name="date"
@@ -372,7 +406,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Category
                 </label>
-
                 <input
                   type="text"
                   name="category"
@@ -388,7 +421,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Maximum Volunteers
                 </label>
-
                 <input
                   type="number"
                   name="capacity"
@@ -400,7 +432,6 @@ function AdminActivities({ onBack }) {
                   className="w-full border border-kwift-border rounded-lg px-4 py-3"
                   placeholder="Enter maximum volunteers"
                 />
-
                 <p className="text-xs text-kwift-grey mt-2">
                   Set the maximum number of active volunteer registrations.
                 </p>
@@ -410,7 +441,6 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Description
                 </label>
-
                 <textarea
                   name="description"
                   value={formData.description}
