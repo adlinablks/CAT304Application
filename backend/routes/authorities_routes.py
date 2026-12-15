@@ -1,4 +1,7 @@
-
+from psycopg2.errors import ForeignKeyViolation
+from services.infrastructure_assignment import (
+    MAINTENANCE_AUTHORITY_IDS
+)
 from functools import wraps
 from flask import Blueprint, request, jsonify, session, g
 
@@ -156,6 +159,22 @@ def update_location(location_id):
             "message": "Invalid location details"
         }), 400
 
+    # Protect organisations used by Module 2
+    if (
+        location_id in MAINTENANCE_AUTHORITY_IDS
+        and data["category"] not in [
+            "authority",
+            "water_provider"
+        ]
+    ):
+        return jsonify({
+            "message": (
+                "This organisation is used for infrastructure "
+                "maintenance and cannot be changed into "
+                "a water distribution centre."
+            )
+        }), 409
+
     location = edit_location(location_id, values)
 
     if not location:
@@ -174,14 +193,24 @@ def update_location(location_id):
 @require_user(admin=True)
 def delete_location(location_id):
 
-    if not remove_location(location_id):
-        return jsonify({
-            "message": "Location not found"
-        }), 404
+    try:
+        if not remove_location(location_id):
+            return jsonify({
+                "message": "Location not found"
+            }), 404
 
-    return jsonify({
-        "message": "Location deleted"
-    }), 200
+        return jsonify({
+            "message": "Location deleted"
+        }), 200
+
+    except ForeignKeyViolation:
+        return jsonify({
+            "message": (
+                "This authority cannot be deleted because "
+                "it is linked to infrastructure reports "
+                "or authority staff accounts."
+            )
+        }), 409
 
 
 # Submit feedback

@@ -3,7 +3,7 @@ import { useState } from "react";
 import FloodPrediction from "./FloodPrediction";
 import InfrastructureReport from "./InfrastructureReport";
 
-function Dashboard({ user, onLogout, onVolunteerClick }) {
+function Dashboard({ user, onLogout, onVolunteerClick, onAuthoritiesClick }) {
   const [activeModule, setActiveModule] = useState(null);
 
   // Module 01 - Flood Prediction
@@ -52,7 +52,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
         "Find clean water distribution centres and access important water supply information.",
       number: "03",
       action: "Find Locations →",
-      onClick: undefined,
+      onClick: onAuthoritiesClick,
     },
     {
       icon: "🤝",

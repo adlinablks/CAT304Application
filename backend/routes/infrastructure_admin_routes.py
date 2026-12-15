@@ -9,7 +9,7 @@ from flask import (
 )
 
 from routes.admin_routes import is_admin
-from routes.infrastructure_routes import ALLOWED_CATEGORIES
+from services.infrastructure_assignment import ALLOWED_CATEGORIES
 
 from models.infrastructure_admin_model import (
     get_all_reports,
@@ -132,7 +132,9 @@ def report_details(report_id):
 def list_authorities():
 
     try:
-        authorities = get_available_authorities()
+        category = request.args.get("category")
+
+        authorities = get_available_authorities(category)
 
         return jsonify({
             "authorities": authorities
