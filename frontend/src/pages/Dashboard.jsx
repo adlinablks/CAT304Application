@@ -1,10 +1,9 @@
 
 import { useState } from "react";
-import InfrastructureReport from "./InfrastructureReport";
 import FloodPrediction from "./FloodPrediction";
+import InfrastructureReport from "./InfrastructureReport";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
-
   const [activeModule, setActiveModule] = useState(null);
 
   // Module 1 - Flood Prediction
@@ -16,7 +15,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
     );
   }
 
-  // Module 2 - Infrastructure Report
+  // Module 2 - Infrastructure Maintenance
   if (activeModule === "02") {
     return (
       <InfrastructureReport
@@ -26,7 +25,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
       />
     );
   }
-  
+
   const modules = [
     {
       icon: "🌧️",
