@@ -8,7 +8,8 @@ function AdminDashboard({
   user,
   onLogout,
   onManageActivities,
-  onManageInfrastructure
+  onManageInfrastructure,
+  onManageLocations
 }) {
   const [showFlood, setShowFlood] = useState(false);
   const [statistics, setStatistics] = useState(null);
@@ -90,8 +91,8 @@ function AdminDashboard({
           </h1>
 
           <p className="text-sm text-gray-300">
-            Volunteer Management Dashboard
-          </p>
+  KWIFT Administration Dashboard
+</p>
         </div>
 
         <div className="flex items-center gap-5">
@@ -147,6 +148,13 @@ function AdminDashboard({
             >
               Manage Infrastructure Reports →
             </button>
+
+            <button
+  onClick={onManageLocations}
+  className="bg-kwift-black text-white px-6 py-3 rounded-lg font-semibold hover:opacity-80"
+>
+  Manage Authority Locations →
+</button>
 
           </div>
         </div>

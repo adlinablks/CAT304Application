@@ -140,7 +140,20 @@ if (
     />
   );
 }
+// MODULE 03 - Admin Authority Location Management
+if (
+  user.role === "admin" &&
+  currentPage === "admin-locations"
+) {
+  return (
+    <AdminLocations
+      user={user}
+      onBack={() => setCurrentPage("dashboard")}
+    />
+  );
+}
 
+// Admin Dashboard
 // Admin Dashboard
 if (user.role === "admin") {
   return (
@@ -152,6 +165,9 @@ if (user.role === "admin") {
       }
       onManageInfrastructure={() =>
         setCurrentPage("admin-infrastructure")
+      }
+      onManageLocations={() =>
+        setCurrentPage("admin-locations")
       }
     />
   );
