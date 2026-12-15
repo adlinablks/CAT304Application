@@ -12,7 +12,7 @@ const emptyForm = {
   capacity: 50
 };
 
-// Convert different backend response formats into a consistent array.
+// Convert backend responses into a consistent array.
 function normalizeActivities(data) {
   let activityList = [];
 
@@ -37,16 +37,21 @@ function normalizeActivities(data) {
 
 function AdminActivities({ onBack }) {
   const [activities, setActivities] = useState([]);
+  const [registrations, setRegistrations] = useState([]);
+
   const [formData, setFormData] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
+
   const [loading, setLoading] = useState(true);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(true);
+
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
 
-  useEffect(() => {
-    loadActivities();
-  }, []);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [selectedRegistration, setSelectedRegistration] = useState(null);
 
   // Load activities
   async function loadActivities() {
@@ -63,28 +68,76 @@ function AdminActivities({ onBack }) {
         throw new Error(data.message || "Failed to load activities.");
       }
 
-      const normalizedActivities = normalizeActivities(data);
+      const validResponse =
+        Array.isArray(data) ||
+        Array.isArray(data?.activities) ||
+        Array.isArray(data?.data);
 
-      if (
-        !Array.isArray(data) &&
-        !Array.isArray(data?.activities) &&
-        !Array.isArray(data?.data)
-      ) {
-        console.error("Unexpected activities API response:", data);
+      if (!validResponse) {
         throw new Error("Unexpected response format from the server.");
       }
 
-      setActivities(normalizedActivities);
-      setMessage("");
+      setActivities(normalizeActivities(data));
     } catch (error) {
       console.error("Failed to load activities:", error);
-      setActivities([]);
-      setMessage(error.message || "Unable to connect to the server.");
+      setMessage(error.message || "Unable to load activities.");
       setMessageType("error");
+      setActivities([]);
     } finally {
       setLoading(false);
     }
   }
+
+  // Load all volunteer registrations
+  async function loadRegistrations() {
+    setLoadingRegistrations(true);
+
+    try {
+      const response = await fetch(`${API_URL}/registrations`, {
+        credentials: "include"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load registrations.");
+      }
+
+      const rawRegistrations = Array.isArray(data)
+        ? data
+        : Array.isArray(data.registrations)
+        ? data.registrations
+        : [];
+
+      const formattedRegistrations = rawRegistrations.map((item) => ({
+        ...item,
+        id: item.registration_id ?? item.id,
+        title: item.activity_title ?? item.title
+      }));
+
+      setRegistrations(formattedRegistrations);
+
+      if (selectedRegistration) {
+        const updatedItem = formattedRegistrations.find(
+          (item) => item.id === selectedRegistration.id
+        );
+
+        setSelectedRegistration(updatedItem || null);
+      }
+    } catch (error) {
+      console.error("Registration loading error:", error);
+      setRegistrations([]);
+      setMessage(error.message || "Unable to load registrations.");
+      setMessageType("error");
+    } finally {
+      setLoadingRegistrations(false);
+    }
+  }
+
+  useEffect(() => {
+    loadActivities();
+    loadRegistrations();
+  }, []);
 
   // Open Add Activity popup
   function handleAdd() {
@@ -197,8 +250,11 @@ function AdminActivities({ onBack }) {
 
       setMessage(
         data.message ||
-        (response.ok ? "Activity deleted successfully." : "Failed to delete activity.")
+        (response.ok
+          ? "Activity deleted successfully."
+          : "Failed to delete activity.")
       );
+
       setMessageType(response.ok ? "success" : "error");
 
       if (response.ok) {
@@ -211,12 +267,70 @@ function AdminActivities({ onBack }) {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-kwift-cream flex items-center justify-center">
-        <p className="text-kwift-grey">Loading activities...</p>
-      </div>
-    );
+  // Approve or reject a registration
+  async function updateStatus(registrationId, status) {
+    try {
+      const response = await fetch(
+        `${API_URL}/registrations/${registrationId}/status`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ status })
+        }
+      );
+
+      const data = await response.json();
+
+      setMessage(data.message || "Registration status updated.");
+      setMessageType(response.ok ? "success" : "error");
+
+      if (response.ok) {
+        await loadRegistrations();
+      }
+    } catch (error) {
+      console.error("Status update error:", error);
+      setMessage("Unable to update registration.");
+      setMessageType("error");
+    }
+  }
+
+  // Search and filter registrations
+  const filteredRegistrations = registrations.filter((item) => {
+    const search = searchTerm.toLowerCase();
+
+    const matchesSearch =
+      (item.full_name || "").toLowerCase().includes(search) ||
+      (item.email || "").toLowerCase().includes(search);
+
+    const matchesStatus =
+      statusFilter === "All" ||
+      item.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  // Format registration date
+  function formatDate(dateValue) {
+    if (!dateValue) return "Not available";
+
+    const date = new Date(dateValue.replace(" ", "T"));
+
+    if (Number.isNaN(date.getTime())) {
+      return dateValue;
+    }
+
+    return date.toLocaleString();
+  }
+
+  // Refresh page data
+  async function refreshData() {
+    await Promise.all([
+      loadActivities(),
+      loadRegistrations()
+    ]);
   }
 
   return (
@@ -224,11 +338,11 @@ function AdminActivities({ onBack }) {
 
       {/* Header */}
       <header className="bg-kwift-black text-white px-8 py-5">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold">KWIFT</h1>
             <p className="text-sm text-gray-300">
-              Admin Activity Management
+              Admin Volunteer Management
             </p>
           </div>
 
@@ -241,17 +355,17 @@ function AdminActivities({ onBack }) {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-10">
+      <main className="max-w-7xl mx-auto px-6 py-10">
 
         {/* Page Heading */}
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
           <div>
             <h2 className="text-3xl font-bold">
-              Manage Activities
+              Manage Volunteer Activities
             </h2>
 
             <p className="text-kwift-grey mt-2">
-              Create, edit and manage volunteer activities.
+              Create activities and manage volunteer registrations.
             </p>
           </div>
 
@@ -276,63 +390,242 @@ function AdminActivities({ onBack }) {
           </div>
         )}
 
-        {/* Activity List */}
-        {activities.length === 0 ? (
-          <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
-            <p className="text-kwift-grey">
-              No activities have been created yet.
+        {/* Activity Management */}
+        <section className="mb-12">
+          <div className="flex justify-between items-center mb-5">
+            <h3 className="text-xl font-bold">
+              Volunteer Activities
+            </h3>
+          </div>
+
+          {loading ? (
+            <p className="text-center text-kwift-grey p-8">
+              Loading activities...
+            </p>
+          ) : activities.length === 0 ? (
+            <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
+              <p className="text-kwift-grey">
+                No activities have been created yet.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {activities.map((activity) => (
+                <div
+                  key={activity.id}
+                  className="bg-white border border-kwift-border rounded-xl p-6"
+                >
+                  <span className="text-sm text-kwift-red font-semibold">
+                    {activity.category}
+                  </span>
+
+                  <h3 className="text-lg font-bold mt-3">
+                    {activity.title}
+                  </h3>
+
+                  <p className="text-sm text-kwift-grey mt-3">
+                    {activity.description}
+                  </p>
+
+                  <div className="text-sm mt-5 space-y-2">
+                    <p>📍 {activity.location}</p>
+                    <p>📅 {activity.date}</p>
+                    <p>
+                      👥 Maximum Volunteers: {activity.capacity}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-3 mt-6">
+                    <button
+                      onClick={() => handleEdit(activity)}
+                      className="flex-1 bg-kwift-yellow text-kwift-black py-2 rounded-lg font-semibold"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      onClick={() => handleDelete(activity.id)}
+                      className="flex-1 bg-red-100 text-red-700 py-2 rounded-lg font-semibold hover:bg-red-200"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* All Registrations */}
+        <section className="bg-white border border-kwift-border rounded-xl overflow-hidden">
+
+          <div className="p-6 border-b border-kwift-border">
+            <h3 className="text-xl font-bold">
+              All Registrations
+            </h3>
+
+            <p className="text-sm text-kwift-grey mt-1">
+              Review and manage volunteer applications for your activities.
+            </p>
+
+            {/* Search and Filter */}
+            <div className="flex flex-col md:flex-row gap-4 mt-5">
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search volunteer name or email..."
+                className="flex-1 border border-kwift-border rounded-lg px-4 py-3 outline-none focus:border-kwift-yellow"
+              />
+
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="border border-kwift-border rounded-lg px-4 py-3 bg-white outline-none focus:border-kwift-yellow"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+
+              <button
+                onClick={() => {
+                  setSearchTerm("");
+                  setStatusFilter("All");
+                }}
+                className="border border-kwift-border px-5 py-3 rounded-lg text-sm font-semibold hover:bg-kwift-cream"
+              >
+                Reset
+              </button>
+            </div>
+
+            <p className="text-xs text-kwift-grey mt-3">
+              Showing {filteredRegistrations.length} of {registrations.length} registrations
             </p>
           </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {activities.map((activity) => (
-              <div
-                key={activity.id}
-                className="bg-white border border-kwift-border rounded-xl p-6"
-              >
-                <span className="text-sm text-kwift-red font-semibold">
-                  {activity.category}
-                </span>
 
-                <h3 className="text-lg font-bold mt-3">
-                  {activity.title}
-                </h3>
+          {/* Registration Table */}
+          {loadingRegistrations ? (
+            <p className="p-8 text-center text-kwift-grey">
+              Loading registrations...
+            </p>
+          ) : filteredRegistrations.length === 0 ? (
+            <p className="p-8 text-center text-kwift-grey">
+              No matching registrations found.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-kwift-cream text-sm">
+                  <tr>
+                    <th className="p-4">Volunteer</th>
+                    <th className="p-4">Activity</th>
+                    <th className="p-4">Location</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4">Actions</th>
+                  </tr>
+                </thead>
 
-                <p className="text-sm text-kwift-grey mt-3">
-                  {activity.description}
-                </p>
+                <tbody>
+                  {filteredRegistrations.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="border-t border-kwift-border"
+                    >
+                      <td className="p-4">
+                        <p className="font-semibold">
+                          {item.full_name || "Unknown"}
+                        </p>
+                        <p className="text-xs text-kwift-grey">
+                          {item.email || "No email"}
+                        </p>
+                        <p className="text-xs text-kwift-grey">
+                          {item.phone || "No phone"}
+                        </p>
+                      </td>
 
-                <div className="text-sm mt-5 space-y-2">
-                  <p>📍 {activity.location}</p>
-                  <p>📅 {activity.date}</p>
-                  <p>
-                    👥 Maximum Volunteers: {activity.capacity}
-                  </p>
-                </div>
+                      <td className="p-4">
+                        <p className="font-semibold">
+                          {item.title || "Unknown activity"}
+                        </p>
+                        <p className="text-xs text-kwift-grey">
+                          {item.category || "Not specified"}
+                        </p>
+                      </td>
 
-                <div className="flex gap-3 mt-6">
-                  <button
-                    onClick={() => handleEdit(activity)}
-                    className="flex-1 bg-kwift-yellow text-kwift-black py-2 rounded-lg font-semibold"
-                  >
-                    Edit
-                  </button>
+                      <td className="p-4 text-sm">
+                        {item.location || "Not specified"}
+                      </td>
 
-                  <button
-                    onClick={() => handleDelete(activity.id)}
-                    className="flex-1 bg-red-100 text-red-700 py-2 rounded-lg font-semibold hover:bg-red-200"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                      <td className="p-4">
+                        <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                          item.status === "Pending"
+                            ? "bg-yellow-100 text-yellow-800"
+                            : item.status === "Approved"
+                            ? "bg-green-100 text-green-800"
+                            : item.status === "Rejected"
+                            ? "bg-red-100 text-red-800"
+                            : "bg-gray-100 text-gray-700"
+                        }`}>
+                          {item.status || "Unknown"}
+                        </span>
+                      </td>
+
+                      <td className="p-4">
+                        <div className="flex flex-col gap-2 items-start">
+                          <button
+                            onClick={() => setSelectedRegistration(item)}
+                            className="text-kwift-black underline text-xs font-semibold"
+                          >
+                            View Details
+                          </button>
+
+                          {item.status === "Pending" ? (
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => updateStatus(item.id, "Approved")}
+                                className="bg-green-700 text-white px-3 py-2 rounded-lg text-xs hover:opacity-90"
+                              >
+                                Approve
+                              </button>
+
+                              <button
+                                onClick={() => updateStatus(item.id, "Rejected")}
+                                className="bg-kwift-red text-white px-3 py-2 rounded-lg text-xs hover:opacity-90"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-kwift-grey">
+                              Reviewed
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Refresh */}
+        <div className="flex justify-end mt-5">
+          <button
+            onClick={refreshData}
+            className="text-sm font-semibold text-kwift-red hover:underline"
+          >
+            Refresh Activities and Registrations
+          </button>
+        </div>
 
       </main>
 
-      {/* Add/Edit Popup */}
+      {/* Add/Edit Activity Popup */}
       {showForm && (
         <div
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
@@ -356,7 +649,6 @@ function AdminActivities({ onBack }) {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
-
               <div>
                 <label className="block text-sm font-semibold mb-2">
                   Activity Title
@@ -468,8 +760,120 @@ function AdminActivities({ onBack }) {
                   {editingId ? "Save Changes" : "Create Activity"}
                 </button>
               </div>
-
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Registration Details Popup */}
+      {selectedRegistration && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          onClick={() => setSelectedRegistration(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-7 max-h-[90vh] overflow-y-auto"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <p className="text-kwift-red font-semibold text-xs uppercase tracking-wider">
+                  Application Details
+                </p>
+                <h3 className="text-2xl font-bold mt-1">
+                  Volunteer Information
+                </h3>
+              </div>
+
+              <button
+                onClick={() => setSelectedRegistration(null)}
+                className="text-2xl text-kwift-grey hover:text-black"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="space-y-5">
+              <div>
+                <p className="text-xs text-kwift-grey">Volunteer Name</p>
+                <p className="font-semibold">
+                  {selectedRegistration.full_name || "Not available"}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-kwift-grey">Email</p>
+                  <p className="font-medium break-all">
+                    {selectedRegistration.email || "Not available"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-kwift-grey">Phone</p>
+                  <p className="font-medium">
+                    {selectedRegistration.phone || "Not available"}
+                  </p>
+                </div>
+              </div>
+
+              <hr className="border-kwift-border" />
+
+              <div>
+                <p className="text-xs text-kwift-grey">Activity</p>
+                <p className="font-semibold">
+                  {selectedRegistration.title || "Not available"}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-kwift-grey">Category</p>
+                  <p className="font-medium">
+                    {selectedRegistration.category || "Not available"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-kwift-grey">Location</p>
+                  <p className="font-medium">
+                    {selectedRegistration.location || "Not available"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs text-kwift-grey">Activity Date</p>
+                <p className="font-medium">
+                  {selectedRegistration.date || "Not available"}
+                </p>
+              </div>
+
+              <hr className="border-kwift-border" />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-kwift-grey">Registration Status</p>
+                  <p className="font-semibold">
+                    {selectedRegistration.status || "Not available"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-kwift-grey">Submitted At</p>
+                  <p className="font-medium text-sm">
+                    {formatDate(selectedRegistration.registered_at)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setSelectedRegistration(null)}
+              className="w-full bg-kwift-black text-white py-3 rounded-lg mt-7 font-semibold hover:opacity-90"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
