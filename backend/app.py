@@ -26,6 +26,7 @@ from routes.volunteer_routes import volunteer_bp
 from routes.admin_routes import admin_bp
 from routes.infrastructure_routes import infrastructure_bp
 from routes.infrastructure_admin_routes import infrastructure_admin_bp
+from routes.authorities_routes import authorities_bp
 
 app = Flask(__name__)
 
