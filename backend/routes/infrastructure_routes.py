@@ -3,6 +3,8 @@ from uuid import uuid4
 
 from flask import Blueprint, request, jsonify, session, current_app
 
+from services.infrastructure_assignment import ALLOWED_CATEGORIES
+
 from models.infrastructure_model import (
     create_report_with_media,
     get_reports_by_user,
@@ -22,19 +24,6 @@ from models.infrastructure_model import get_resident_report_tracking
 from services.recaptcha_service import verify_recaptcha
 
 infrastructure_bp = Blueprint("infrastructure", __name__)
-
-
-ALLOWED_CATEGORIES = [
-    "Landslide",
-    "Burst Pipe",
-    "Drainage Issues",
-    "Illegal Logging",
-    "Broken Culvert",
-    "Damaged River Bank",
-    "Silt Accumulation",
-    "Poor Water Quality",
-    "Other"
-]
 
 
 # Submit a new infrastructure report
