@@ -36,11 +36,10 @@ const captchaRef = useRef(null);
     "Landslide",
     "Burst Pipe",
     "Drainage Issues",
-    "Illegal Logging",
     "Broken Culvert",
     "Damaged River Bank",
     "Silt Accumulation",
-    "Poor Water Quality",
+    "Poor Water Supply Quality",
     "Other"
   ];
 
