@@ -3,9 +3,19 @@ import { useEffect, useState } from "react";
 
 const API_URL = "http://localhost:5000/api/admin";
 
+<<<<<<< HEAD
 function AdminDashboard({ user, onLogout, onManageActivities }) {
   const [activeModule, setActiveModule] = useState("overview");
 
+=======
+function AdminDashboard({
+  user,
+  onLogout,
+  onManageActivities,
+  onManageInfrastructure
+}) {
+  const [showFlood, setShowFlood] = useState(false);
+>>>>>>> d1f8a610a667c7a29e92b77a978766d27a966295
   const [registrations, setRegistrations] = useState([]);
   const [statistics, setStatistics] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -298,6 +308,164 @@ function AdminDashboard({ user, onLogout, onManageActivities }) {
           >
             ← Back to Admin Overview
           </button>
+<<<<<<< HEAD
+=======
+          
+{/* Manage Flood Prediction Button */}
+<button
+  onClick={() => setShowFlood(true)}
+  className="mt-5 ml-3 bg-kwift-black text-white px-6 py-3 rounded-lg font-semibold hover:opacity-80"
+>
+  Manage Flood Prediction →
+</button>
+
+{/* Manage Infrastructure Reports Button */}
+<button
+  onClick={onManageInfrastructure}
+  className="mt-5 ml-3 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
+>
+  Manage Infrastructure Reports →
+</button>
+
+        </div>
+
+        {/* Registration Statistics */}
+        <div className="mb-10">
+
+          <div className="flex justify-between items-center mb-5">
+            <h3 className="text-xl font-bold">
+              Registration Statistics
+            </h3>
+
+            <button
+              onClick={refreshDashboard}
+              className="text-sm font-semibold text-kwift-red hover:underline"
+            >
+              Refresh Dashboard
+            </button>
+          </div>
+
+          {statistics ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+                <div className="bg-white border border-kwift-border rounded-xl p-6">
+                  <p className="text-kwift-grey text-sm">
+                    Total Registrations
+                  </p>
+                  <h3 className="text-3xl font-bold mt-2">
+                    {statistics.total_registrations}
+                  </h3>
+                </div>
+
+                <div className="bg-white border border-kwift-border rounded-xl p-6">
+                  <p className="text-kwift-grey text-sm">
+                    Total Volunteers
+                  </p>
+                  <h3 className="text-3xl font-bold mt-2 text-kwift-yellow">
+                    {statistics.total_volunteers}
+                  </h3>
+                </div>
+
+                <div className="bg-white border border-kwift-border rounded-xl p-6">
+                  <p className="text-kwift-grey text-sm">
+                    Approved Applications
+                  </p>
+                  <h3 className="text-3xl font-bold mt-2 text-green-700">
+                    {statistics.approved}
+                  </h3>
+                </div>
+
+                <div className="bg-white border border-kwift-border rounded-xl p-6">
+                  <p className="text-kwift-grey text-sm">
+                    Pending Applications
+                  </p>
+                  <h3 className="text-3xl font-bold mt-2 text-kwift-red">
+                    {statistics.pending}
+                  </h3>
+                </div>
+
+              </div>
+
+              {/* Status Breakdown */}
+              <div className="bg-white border border-kwift-border rounded-xl p-6 mt-5">
+
+                <h4 className="font-bold mb-5">
+                  Application Status Breakdown
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+
+                  <div>
+                    <p className="text-sm text-kwift-grey">
+                      Pending
+                    </p>
+                    <p className="text-2xl font-bold text-yellow-600">
+                      {statistics.pending}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-kwift-grey">
+                      Rejected
+                    </p>
+                    <p className="text-2xl font-bold text-kwift-red">
+                      {statistics.rejected}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-kwift-grey">
+                      Cancelled
+                    </p>
+                    <p className="text-2xl font-bold text-kwift-grey">
+                      {statistics.cancelled}
+                    </p>
+                  </div>
+
+                </div>
+
+              </div>
+
+              {/* Popular Activity */}
+              <div className="bg-white border border-kwift-border rounded-xl p-6 mt-5">
+
+                <p className="text-sm text-kwift-grey">
+                  Most Popular Volunteer Activity
+                </p>
+
+                {statistics.popular_activity ? (
+                  <>
+                    <h4 className="text-xl font-bold mt-2">
+                      {statistics.popular_activity.title}
+                    </h4>
+
+                    <p className="text-sm text-kwift-grey mt-1">
+                      {statistics.popular_activity.total} active registrations
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-kwift-grey">
+                    No active registrations yet.
+                  </p>
+                )}
+
+              </div>
+            </>
+          ) : (
+            <p className="text-kwift-grey">
+              Loading statistics...
+            </p>
+          )}
+
+        </div>
+
+        {/* Message */}
+        {message && (
+          <div className="bg-white border border-kwift-border rounded-lg p-4 mb-6 text-sm">
+            {message}
+          </div>
+>>>>>>> d1f8a610a667c7a29e92b77a978766d27a966295
         )}
 
         {/* ===================================== */}

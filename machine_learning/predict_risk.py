@@ -3,20 +3,19 @@ import joblib
 import json
 
 from pathlib import Path
+from machine_learning.model_activation import get_active_model_path
 
 # Define file locations
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_FILE = BASE_DIR / "models" / "flood_model.joblib"
 
 DATA_FILE = BASE_DIR / "data" / "kuching_training.csv"
-
 
 # Function to generate flood risk prediction
 def predict_risk(weather_data):
 
     # 1. Load saved model and configuration
-    model_package = joblib.load(MODEL_FILE)
+    model_package = joblib.load(get_active_model_path())
 
     model = model_package["model"]
     features = model_package["features"]

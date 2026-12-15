@@ -365,5 +365,220 @@ with patch(
 
                 print("PASSED")
 
+                        # Test 15: Unauthorized retraining
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+
+        response = client.post("/api/flood/retrain-model")
+
+        assert response.status_code == 403
+
+        print("\nTest 15: Unauthorized retraining")
+        print("Status:", response.status_code)
+        print("PASSED")
+
+        # Switch to administrator
+        with client.session_transaction() as session:
+            session["user_id"] = 2
+
+        headers = {"Origin": "http://localhost:5173"}
+
+        # Test 16: Invalid dataset version
+        response = client.post(
+            "/api/flood/retrain-model",
+            json={"version_id": "invalid"},
+            headers=headers
+        )
+
+        assert response.status_code == 400
+
+        print("\nTest 16: Invalid dataset version")
+        print("Status:", response.status_code)
+        print("PASSED")
+
+        # Test 17: Valid candidate retraining
+        with TemporaryDirectory() as test_dir:
+
+            saved = save_candidate_dataset(
+                dataset_path,
+                storage_dir=test_dir
+            )
+
+            assert saved["saved"] is True
+
+            version_id = saved["metadata"]["version_id"]
+
+            with patch(
+                "machine_learning.retrain_candidate.CANDIDATE_DIR",
+                Path(test_dir)
+            ):
+                response = client.post(
+                    "/api/flood/retrain-model",
+                    json={"version_id": version_id},
+                    headers=headers
+                )
+
+            assert response.status_code == 200
+
+            result = response.get_json()
+
+            assert result["success"] is True
+            assert result["activated"] is False
+
+            assert (
+                Path(test_dir) / version_id
+                / "candidate_model.joblib"
+            ).exists()
+
+            print("\nTest 17: Candidate model retraining")
+            print("Status:", response.status_code)
+            print("Accuracy:", result["metrics"]["accuracy"])
+            print("PASSED")
+
+
+        # Test 18: Unauthorized model activation
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+
+        response = client.post("/api/flood/activate-model")
+
+        assert response.status_code == 403
+
+        print("\nTest 18: Unauthorized model activation")
+        print("Status:", response.status_code)
+        print("PASSED")
+
+        # Switch to administrator
+        with client.session_transaction() as session:
+            session["user_id"] = 2
+
+        headers = {"Origin": "http://localhost:5173"}
+
+        # Test 19: Missing activation confirmation
+        response = client.post(
+            "/api/flood/activate-model",
+            json={"version_id": "DS-" + "0" * 32},
+            headers=headers
+        )
+
+        assert response.status_code == 400
+
+        print("\nTest 19: Missing activation confirmation")
+        print("Status:", response.status_code)
+        print("PASSED")
+
+        # Use temporary storage for activation testing
+        with TemporaryDirectory() as test_dir:
+
+            candidate_dir = Path(test_dir) / "candidates"
+            candidate_dir.mkdir()
+
+            runtime_dir = Path(test_dir) / "runtime"
+
+            active_model = runtime_dir / "active_model.joblib"
+            backup_model = runtime_dir / "previous_model.joblib"
+
+            original_model = (
+                Path(__file__).resolve().parents[1]
+                / "machine_learning"
+                / "models"
+                / "flood_model.joblib"
+            )
+
+            original_contents = original_model.read_bytes()
+
+            with patch.multiple(
+                "machine_learning.model_activation",
+                CANDIDATE_DIR=candidate_dir,
+                RUNTIME_DIR=runtime_dir,
+                ACTIVE_MODEL=active_model,
+                BACKUP_MODEL=backup_model,
+                ORIGINAL_MODEL=original_model
+            ), patch(
+                "machine_learning.retrain_candidate.CANDIDATE_DIR",
+                candidate_dir
+            ):
+
+                # Test 20: Candidate model not found
+                response = client.post(
+                    "/api/flood/activate-model",
+                    json={
+                        "version_id": "DS-" + "0" * 32,
+                        "confirm": True
+                    },
+                    headers=headers
+                )
+
+                assert response.status_code == 404
+
+                print("\nTest 20: Candidate model not found")
+                print("Status:", response.status_code)
+                print("PASSED")
+
+                # Save a temporary candidate dataset
+                saved = save_candidate_dataset(
+                    dataset_path,
+                    storage_dir=candidate_dir
+                )
+
+                assert saved["saved"] is True
+
+                version_id = saved["metadata"]["version_id"]
+
+                # Retrain candidate model
+                response = client.post(
+                    "/api/flood/retrain-model",
+                    json={"version_id": version_id},
+                    headers=headers
+                )
+
+                assert response.status_code == 200
+
+                # Test 21: Successful model activation
+                response = client.post(
+                    "/api/flood/activate-model",
+                    json={
+                        "version_id": version_id,
+                        "confirm": True
+                    },
+                    headers=headers
+                )
+
+                assert response.status_code == 200
+
+                result = response.get_json()
+
+                assert result["activated"] is True
+                assert active_model.exists()
+                assert backup_model.exists()
+
+                print("\nTest 21: Successful model activation")
+                print("Status:", response.status_code)
+                print("Activated:", result["activated"])
+                print("PASSED")
+
+                # Test 22: Verify original model and backup
+                assert original_model.read_bytes() == original_contents
+                assert backup_model.read_bytes() == original_contents
+
+                print("\nTest 22: Original model preservation")
+                print("Original model preserved")
+                print("Backup model available")
+                print("PASSED")
+
+                # Test 23: Updated active model status
+                response = client.get("/api/flood/model-status")
+
+                assert response.status_code == 200
+
+                result = response.get_json()
+
+                assert result["dataset_version"] == version_id
+
+                print("\nTest 23: Updated active model status")
+                print("Dataset version:", result["dataset_version"])
+                print("PASSED")
+
+
 
 print("\nAll administrator API tests passed!")
