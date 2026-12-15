@@ -16,6 +16,9 @@ backend/database/*.db
 # Environment variables
 .env
 .env.*
+.env.vapid-private.pem
+.env.vapid-public.txt
+generate_vapid.py
 
 # Sensitive utility scripts
 backend/reset_password.py
