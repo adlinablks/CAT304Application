@@ -1,13 +1,12 @@
 
 import { useState } from "react";
-import InfrastructureReport from "./InfrastructureReport";
 import FloodPrediction from "./FloodPrediction";
+import InfrastructureReport from "./InfrastructureReport";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
-
   const [activeModule, setActiveModule] = useState(null);
 
-  // Module 1 - Flood Prediction
+  // Module 01 - Flood Prediction
   if (activeModule === "flood") {
     return (
       <FloodPrediction
@@ -16,7 +15,7 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
     );
   }
 
-  // Module 2 - Infrastructure Report
+  // Module 02 - Infrastructure Maintenance
   if (activeModule === "02") {
     return (
       <InfrastructureReport
@@ -26,36 +25,44 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
       />
     );
   }
-  
+
   const modules = [
     {
       icon: "🌧️",
       title: "Flood Monitoring",
       description:
         "View flood risk estimates, rainfall forecasts and receive experimental flood alerts.",
-      number: "01"
+      number: "01",
+      action: "View Flood Prediction →",
+      onClick: () => setActiveModule("flood"),
     },
     {
       icon: "🔧",
       title: "Infrastructure Maintenance",
       description:
         "Submit maintenance requests and report water infrastructure problems with photos.",
-      number: "02"
+      number: "02",
+      action: "Report an Issue →",
+      onClick: () => setActiveModule("02"),
     },
     {
       icon: "💧",
       title: "Clean Water Centres",
       description:
         "Find clean water distribution centres and access important water supply information.",
-      number: "03"
+      number: "03",
+      action: "Find Locations →",
+      onClick: undefined,
     },
     {
       icon: "🤝",
       title: "Volunteer Registration",
       description:
         "Join community response activities and register to support flood-affected communities.",
-      number: "04"
-    }
+      number: "04",
+      action: "Explore Activities →",
+      onClick: onVolunteerClick,
+    },
   ];
 
   return (
@@ -155,108 +162,53 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-            {modules.map((module) => {
+            {modules.map((module) => (
+              <div
+                key={module.number}
+                className="bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition flex flex-col"
+              >
 
-              const handleModuleClick =
-                module.number === "01"
-                  ? () => setActiveModule("flood")
-                  : module.number === "04"
-                  ? onVolunteerClick
-                  : undefined;
+                {/* Module Icon and Number */}
+                <div className="flex justify-between items-start">
 
-              return (
-                <div
-                  key={module.number}
-                  onClick={handleModuleClick}
-                  role={handleModuleClick ? "button" : undefined}
-                  tabIndex={handleModuleClick ? 0 : undefined}
-                  onKeyDown={
-                    handleModuleClick
-                      ? (event) => {
-                          if (
-                            event.key === "Enter" ||
-                            event.key === " "
-                          ) {
-                            event.preventDefault();
-                            handleModuleClick();
-                          }
-                        }
-                      : undefined
-                  }
-                  className={`bg-white border border-kwift-border rounded-xl p-7 hover:shadow-md transition ${
-                    handleModuleClick ? "cursor-pointer" : ""
-                  }`}
-                >
-
-                  <div className="flex justify-between items-start">
-
-                    <div className="text-4xl">
-                      {module.icon}
-                    </div>
-
-                    <span className="text-sm font-bold text-kwift-yellow">
-                      {module.number}
-                    </span>
-
+                  <div className="text-4xl">
+                    {module.icon}
                   </div>
 
-                  <h4 className="text-xl font-bold text-kwift-black mt-5">
-                    {module.title}
-                  </h4>
+                  <span className="text-sm font-bold text-kwift-yellow">
+                    {module.number}
+                  </span>
 
+                </div>
+
+                {/* Module Title */}
                 <h4 className="text-xl font-bold text-kwift-black mt-5">
                   {module.title}
                 </h4>
 
-                <p className="text-sm text-kwift-grey mt-3 leading-6">
+                {/* Module Description */}
+                <p className="text-sm text-kwift-grey mt-3 leading-6 min-h-[72px]">
                   {module.description}
                 </p>
-                {module.number === "01" && (
+
+                {/* Module Action Button */}
+                <div className="mt-auto pt-5">
                   <button
-                    onClick={() => setActiveModule("flood")}
-                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
-                  >     
-                    View Flood Prediction →
+                    type="button"
+                    onClick={module.onClick}
+                    disabled={!module.onClick}
+                    className={`w-full font-semibold px-5 py-3 rounded-lg transition ${
+                      module.onClick
+                        ? "bg-kwift-yellow text-kwift-black hover:bg-kwift-red hover:text-white cursor-pointer"
+                        : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                    }`}
+                  >
+                    {module.action}
                   </button>
-                )}
-
-                {module.number === "02" && (
-  <button
-    type="button"
-    onClick={() => setActiveModule("02")}
-    className="text-sm font-semibold text-kwift-red mt-5 cursor-pointer"
-  >
-    Report an Issue →
-  </button>
-)}
-
-                {/* MODULE 03 - Authorities Locator */}
-                {module.number === "03" && (
-                  <p className="text-sm font-semibold text-kwift-red mt-5">
-                    Find Locations →
-                  </p>
-                )}
-
-                {module.number === "04" && (
-                  <p className="text-sm font-semibold text-kwift-red mt-5">
-                    Explore Activities →
-                  </p>
-
-                  {module.number === "01" && (
-                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
-                      View Flood Prediction →
-                    </p>
-                  )}
-
-                  {module.number === "04" && (
-                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
-                      Explore Activities →
-                    </p>
-                  )}
-
                 </div>
-              );
-            })}
+
+              </div>
+            ))}
 
           </div>
         </section>
