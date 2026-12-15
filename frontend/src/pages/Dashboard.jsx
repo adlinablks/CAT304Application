@@ -230,6 +230,13 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
   </button>
 )}
 
+                {/* MODULE 03 - Authorities Locator */}
+                {module.number === "03" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Find Locations →
+                  </p>
+                )}
+
                 {module.number === "04" && (
                   <p className="text-sm font-semibold text-kwift-red mt-5">
                     Explore Activities →
