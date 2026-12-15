@@ -159,8 +159,6 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
               const handleModuleClick =
                 module.number === "01"
                   ? () => setActiveModule("flood")
-                  : module.number === "02"
-                  ? () => setActiveModule("02")
                   : module.number === "04"
                   ? onVolunteerClick
                   : undefined;
@@ -205,19 +203,47 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                     {module.title}
                   </h4>
 
-                  <p className="text-sm text-kwift-grey mt-3 leading-6">
-                    {module.description}
+                <h4 className="text-xl font-bold text-kwift-black mt-5">
+                  {module.title}
+                </h4>
+
+                <p className="text-sm text-kwift-grey mt-3 leading-6">
+                  {module.description}
+                </p>
+                {module.number === "01" && (
+                  <button
+                    onClick={() => setActiveModule("flood")}
+                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
+                  >     
+                    View Flood Prediction →
+                  </button>
+                )}
+
+                {module.number === "02" && (
+  <button
+    type="button"
+    onClick={() => setActiveModule("02")}
+    className="text-sm font-semibold text-kwift-red mt-5 cursor-pointer"
+  >
+    Report an Issue →
+  </button>
+)}
+
+                {/* MODULE 03 - Authorities Locator */}
+                {module.number === "03" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Find Locations →
+                  </p>
+                )}
+
+                {module.number === "04" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Explore Activities →
                   </p>
 
                   {module.number === "01" && (
                     <p className="mt-6 text-kwift-red font-semibold hover:underline">
                       View Flood Prediction →
-                    </p>
-                  )}
-
-                  {module.number === "02" && (
-                    <p className="mt-6 text-kwift-red font-semibold hover:underline">
-                      Report an Issue →
                     </p>
                   )}
 

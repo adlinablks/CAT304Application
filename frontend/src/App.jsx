@@ -10,6 +10,10 @@ import AdminActivities from "./pages/AdminActivities";
 import AdminInfrastructureReports from "./pages/AdminInfrastructureReports";
 import AdminReportDetails from "./pages/AdminReportDetails";
 
+// MODULE 03 - Authorities Locator
+import AuthoritiesLocator from "./pages/AuthoritiesLocator";
+import AdminLocations from "./pages/AdminLocations";
+
 const API_URL = "http://localhost:5000/api/auth";
 
 function App() {
@@ -152,12 +156,23 @@ if (user.role === "admin") {
     );
   }
 
+  // MODULE 03 - Authorities Locator page
+  if (currentPage === "authorities") {
+    return (
+      <AuthoritiesLocator
+        user={user}
+        onBack={() => setCurrentPage("dashboard")}
+      />
+    );
+  }
+
   // General User / Volunteer Dashboard
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
       onVolunteerClick={() => setCurrentPage("volunteer")}
+      onAuthoritiesClick={() => setCurrentPage("authorities")}
     />
   );
 }

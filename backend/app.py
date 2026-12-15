@@ -51,6 +51,7 @@ app.register_blueprint(auth_bp, url_prefix="/api/auth")
 app.register_blueprint(flood_bp, url_prefix="/api/flood")
 app.register_blueprint(volunteer_bp, url_prefix="/api/volunteer")
 app.register_blueprint(admin_bp, url_prefix="/api/admin")
+app.register_blueprint(authorities_bp, url_prefix="/api/authorities")
 
 app.register_blueprint(
     infrastructure_bp,
