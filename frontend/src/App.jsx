@@ -7,6 +7,8 @@ import Dashboard from "./pages/Dashboard";
 import VolunteerCorner from "./pages/VolunteerCorner";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminActivities from "./pages/AdminActivities";
+import AdminInfrastructureReports from "./pages/AdminInfrastructureReports";
+import AdminReportDetails from "./pages/AdminReportDetails";
 
 const API_URL = "http://localhost:5000/api/auth";
 
@@ -14,6 +16,7 @@ function App() {
   const [currentPage, setCurrentPage] = useState("login");
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [selectedReportId, setSelectedReportId] = useState(null);
 
   // Check whether the user is already logged in
   useEffect(() => {
@@ -50,6 +53,7 @@ function App() {
       });
 
       setUser(null);
+      setSelectedReportId(null);
       setCurrentPage("login");
 
     } catch (error) {
@@ -89,16 +93,54 @@ function App() {
     );
   }
 
-  // Admin Dashboard
-  if (user.role === "admin") {
-    return (
-      <AdminDashboard
-        user={user}
-        onLogout={handleLogout}
-        onManageActivities={() => setCurrentPage("admin-activities")}
-      />
-    );
-  }
+// Admin Infrastructure Report Management
+if (
+  user.role === "admin" &&
+  currentPage === "admin-infrastructure"
+) {
+  return (
+    <AdminInfrastructureReports
+      onBack={() => setCurrentPage("dashboard")}
+      onViewReport={(reportId) => {
+        setSelectedReportId(reportId);
+        setCurrentPage("admin-report-details");
+      }}
+    />
+  );
+}
+
+// Admin Infrastructure Report Details
+if (
+  user.role === "admin" &&
+  currentPage === "admin-report-details" &&
+  selectedReportId
+) {
+  return (
+    <AdminReportDetails
+      reportId={selectedReportId}
+      onBack={() => {
+        setSelectedReportId(null);
+        setCurrentPage("admin-infrastructure");
+      }}
+    />
+  );
+}
+
+// Admin Dashboard
+if (user.role === "admin") {
+  return (
+    <AdminDashboard
+      user={user}
+      onLogout={handleLogout}
+      onManageActivities={() =>
+        setCurrentPage("admin-activities")
+      }
+      onManageInfrastructure={() =>
+        setCurrentPage("admin-infrastructure")
+      }
+    />
+  );
+}
 
   // Volunteer Corner page
   if (currentPage === "volunteer") {

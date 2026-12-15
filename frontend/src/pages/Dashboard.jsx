@@ -1,10 +1,13 @@
 
 import { useState } from "react";
+import InfrastructureReport from "./InfrastructureReport";
 import FloodPrediction from "./FloodPrediction";
 
 function Dashboard({ user, onLogout, onVolunteerClick }) {
+
   const [activeModule, setActiveModule] = useState(null);
 
+  // Module 1 - Flood Prediction
   if (activeModule === "flood") {
     return (
       <FloodPrediction
@@ -13,6 +16,17 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
     );
   }
 
+  // Module 2 - Infrastructure Report
+  if (activeModule === "02") {
+    return (
+      <InfrastructureReport
+        user={user}
+        onBack={() => setActiveModule(null)}
+        onLogout={onLogout}
+      />
+    );
+  }
+  
   const modules = [
     {
       icon: "🌧️",
@@ -190,8 +204,35 @@ function Dashboard({ user, onLogout, onVolunteerClick }) {
                     {module.title}
                   </h4>
 
-                  <p className="text-sm text-kwift-grey mt-3 leading-6">
-                    {module.description}
+                <h4 className="text-xl font-bold text-kwift-black mt-5">
+                  {module.title}
+                </h4>
+
+                <p className="text-sm text-kwift-grey mt-3 leading-6">
+                  {module.description}
+                </p>
+                {module.number === "01" && (
+                  <button
+                    onClick={() => setActiveModule("flood")}
+                    className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition"
+                  >     
+                    View Flood Prediction →
+                  </button>
+                )}
+
+                {module.number === "02" && (
+  <button
+    type="button"
+    onClick={() => setActiveModule("02")}
+    className="text-sm font-semibold text-kwift-red mt-5 cursor-pointer"
+  >
+    Report an Issue →
+  </button>
+)}
+
+                {module.number === "04" && (
+                  <p className="text-sm font-semibold text-kwift-red mt-5">
+                    Explore Activities →
                   </p>
 
                   {module.number === "01" && (
