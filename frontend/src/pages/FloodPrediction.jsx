@@ -1,7 +1,69 @@
 import { useState, useEffect } from "react";
 import FloodAlert from "../components/FloodAlert";
+import FloodPushNotifications from "../components/FloodPushNotifications";
+import FloodNotificationHistory from "../components/FloodNotificationHistory";
 
 const API_URL = "http://localhost:5000/api/flood/live";
+
+function formatDate(date, short = false) {
+  return new Date(date + "T00:00:00").toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(short ? {} : { year: "numeric" })
+  });
+}
+
+function WeatherCard({ icon, label, value, unit }) {
+  return (
+    <div className="rounded-lg bg-kwift-cream p-4 min-w-0">
+      <span className="text-2xl" aria-hidden="true">{icon}</span>
+      <p className="text-xs text-kwift-grey mt-2">{label}</p>
+      <p className="text-xl font-bold mt-1 tabular-nums">
+        {value}<span className="text-sm font-medium text-kwift-grey">{unit}</span>
+      </p>
+    </div>
+  );
+}
+
+function RainfallChart({ forecast, source }) {
+  const maximum = Math.max(0, ...forecast.map(day => day.rainfall_mm));
+  const axisMax = Math.max(5, Math.ceil(maximum / 5) * 5);
+  const ticks = [axisMax, axisMax / 2, 0];
+
+  return (
+    <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6 min-w-0">
+      <h3 className="text-xl font-bold">7-Day Rainfall Forecast</h3>
+      <p className="text-sm text-kwift-grey mt-1">Expected daily rainfall (mm)</p>
+      <div className="overflow-x-auto mt-3 pt-6 pb-2">
+        <div className="min-w-[350px] flex gap-3">
+          <div aria-hidden="true" className="h-40 shrink-0 flex flex-col justify-between text-xs text-kwift-grey tabular-nums text-right">
+            {ticks.map(tick => <span key={tick}>{tick}</span>)}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="relative h-40">
+              <div aria-hidden="true" className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {ticks.map(tick => <div key={tick} className="border-t border-kwift-border" />)}
+              </div>
+              <div className="relative h-full grid grid-cols-7 gap-2 sm:gap-3 items-end">
+                {forecast.map(day => (
+                  <div key={day.date} className="h-full flex items-end justify-center" title={`${formatDate(day.date)}: ${day.rainfall_mm.toFixed(1)} mm`}>
+                    <div className="relative w-7 sm:w-10 max-w-full rounded-t-md bg-kwift-yellow" style={{ height: `${Math.max(0, day.rainfall_mm) / axisMax * 100}%` }}>
+                      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-xs font-semibold tabular-nums whitespace-nowrap">{day.rainfall_mm.toFixed(1)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-7 gap-2 sm:gap-3 mt-3 text-center">
+              {forecast.map(day => <span key={day.date} className="text-xs text-kwift-grey whitespace-nowrap">{formatDate(day.date, true)}</span>)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="text-xs text-kwift-grey mt-4">Source: {source}</p>
+    </section>
+  );
+}
 
 function FloodPrediction({ onBack }) {
   const [data, setData] = useState(null);
@@ -9,7 +71,6 @@ function FloodPrediction({ onBack }) {
   const [error, setError] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
 
-  // Retrieve live prediction from Flask
   useEffect(() => {
     const controller = new AbortController();
 
@@ -19,393 +80,133 @@ function FloodPrediction({ onBack }) {
       setData(null);
 
       try {
-        const response = await fetch(API_URL, {
-          signal: controller.signal
-        });
-
+        const response = await fetch(API_URL, { signal: controller.signal });
         const result = await response.json();
-
         if (!response.ok) {
-          throw new Error(
-            result.error || "Unable to retrieve prediction."
-          );
+          throw new Error(result.error || "Unable to retrieve prediction.");
         }
-
-        setData(result);
-
+        if (!controller.signal.aborted) setData(result);
       } catch (error) {
-        if (error.name !== "AbortError") {
+        if (error.name !== "AbortError" && !controller.signal.aborted) {
           setError(error.message);
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     fetchPrediction();
-
     return () => controller.abort();
   }, [refreshCount]);
 
-  // Refresh prediction
-  function handleRefresh() {
-    setRefreshCount((previous) => previous + 1);
-  }
-
-  // Format dates
-  function formatDate(date) {
-    return new Date(date + "T00:00:00").toLocaleDateString(
-      "en-GB",
-      {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      }
-    );
-  }
-
-  // Calculate rainfall chart scale
-  const maxRainfall = data
-    ? Math.max(
-        1,
-        ...data.rainfall_forecast.map(
-          (day) => day.rainfall_mm
-        )
-      )
-    : 1;
+  const elevated = data?.prediction === 1;
 
   return (
     <div className="min-h-screen bg-kwift-cream">
-
-      {/* Navigation Bar */}
-      <header className="bg-white border-b border-kwift-border">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex flex-wrap gap-4 justify-between items-center">
-
+      <header className="bg-kwift-black text-white px-4 sm:px-8 py-5">
+        <div className="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-kwift-black">
-              KWIFT<span className="text-kwift-yellow">.</span>
-            </h1>
-
-            <p className="text-xs text-kwift-grey mt-1">
-              Kuching Water Infrastructure & Flood Tracking
-            </p>
+            <h1 className="text-2xl font-bold">KWIFT</h1>
+            <p className="text-sm text-gray-300">Flood Monitoring</p>
           </div>
-
-          <button
-            onClick={onBack}
-            className="bg-kwift-black text-white px-5 py-2 rounded-lg hover:opacity-80 transition"
-          >
+          <button onClick={onBack} className="bg-kwift-yellow text-kwift-black px-5 py-2 rounded-lg font-semibold hover:opacity-90">
             Back to Dashboard
           </button>
-
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 py-12">
-
-        {/* Page Heading */}
-        <section className="mb-8">
-
-          <p className="text-sm font-semibold text-kwift-red uppercase tracking-widest">
-            Flood Monitoring
-          </p>
-
-          <h2 className="text-3xl md:text-4xl font-bold text-kwift-black mt-3">
-            Flood Prediction
-          </h2>
-
-          <p className="text-kwift-grey mt-3">
-            Monitor experimental flood risk estimates and
-            upcoming rainfall forecasts for Kuching, Sarawak.
-          </p>
-
-          <button
-            onClick={handleRefresh}
-            disabled={loading}
-            className="mt-5 bg-kwift-yellow text-kwift-black font-semibold px-5 py-2 rounded-lg hover:opacity-80 transition disabled:opacity-50"
-          >
-            {loading ? "Loading..." : "Refresh Prediction"}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <section className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-3xl font-bold">Flood Prediction</h2>
+            <p className="text-kwift-grey mt-2 text-sm">📍 Kuching, Sarawak</p>
+          </div>
+          <button onClick={() => setRefreshCount(previous => previous + 1)} disabled={loading} className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:opacity-90 disabled:opacity-50">
+            {loading ? "Loading..." : "↻ Refresh Prediction"}
           </button>
-
         </section>
 
-        {/* Loading Message */}
         {loading && (
-          <div className="bg-white border border-kwift-border rounded-xl p-10 text-center">
-            <p className="text-kwift-grey">
-              Retrieving weather data and generating prediction...
-            </p>
+          <div role="status" className="bg-white border border-kwift-border rounded-xl p-8 text-center text-kwift-grey mb-6">
+            Retrieving weather and flood risk estimate...
           </div>
         )}
 
-        {/* Error Message */}
         {!loading && error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-6">
-            <h3 className="font-bold text-red-700">
-              Prediction Unavailable
-            </h3>
-
-            <p className="text-red-600 mt-2">
-              {error}
-            </p>
-
-            <p className="text-sm text-red-600 mt-2">
-              Please check your backend server and Internet
-              connection, then try refreshing.
-            </p>
+          <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-5 mb-6">
+            <h3 className="font-bold text-red-700">Prediction unavailable</h3>
+            <p className="text-sm text-red-700 mt-2">{error}</p>
+            <p className="text-sm text-red-700 mt-1">Check your connection and try refreshing.</p>
           </div>
         )}
 
-        {/* Prediction Information */}
         {!loading && !error && data && (
           <>
-            <FloodAlert
-                key={refreshCount}
-                data={data}
-            />
+            <FloodAlert key={refreshCount} data={data} />
 
-            {/* Risk Overview */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <p className="text-sm text-kwift-grey">
-                Experimental Seven-Day Risk Estimate
-              </p>
-
-              <h3 className="text-xl font-bold mt-2">
-                📍 {data.location}, Sarawak
-              </h3>
-
-              <div className="mt-5">
-
-                <p
-                  className={`text-2xl font-bold ${
-                    data.prediction === 1
-                      ? "text-amber-600"
-                      : "text-green-600"
-                  }`}
-                >
-                  {data.prediction === 1 ? "⚠️" : "✓"}{" "}
-                  {data.risk_level}
-                </p>
-
-                <p className="text-4xl font-bold text-kwift-black mt-4">
-                  {data.risk_score.toFixed(2)}
-                  <span className="text-lg text-kwift-grey">
-                    {" "} / 100
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+              <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xl font-bold">7-Day Flood Risk</h3>
+                  <span className={`px-3 py-1 rounded-full text-xs font-semibold ${elevated ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-700"}`}>
+                    {data.risk_level}
                   </span>
-                </p>
-
-                {/* Risk Score Bar */}
-                <div className="w-full bg-gray-200 rounded-full h-3 mt-4 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      data.prediction === 1
-                        ? "bg-amber-500"
-                        : "bg-green-500"
-                    }`}
-                    style={{ width: `${data.risk_score}%` }}
-                  />
                 </div>
-
-                <p className="text-sm text-kwift-grey mt-3">
-                  Classification threshold: {data.threshold * 100} / 100
+                <p className="text-xs text-kwift-grey mt-2">Experimental model score</p>
+                <p className="text-5xl font-bold tracking-tight mt-4 tabular-nums">
+                  {data.risk_score.toFixed(2)}<span className="text-lg font-medium text-kwift-grey tracking-normal"> / 100</span>
                 </p>
-
-              </div>
-
-              <div className="mt-6 border-t border-kwift-border pt-4">
-
-                <p className="text-sm text-kwift-grey">
-                  Prediction Period
-                </p>
-
-                <p className="font-semibold mt-1">
-                  {formatDate(data.prediction_start)} -{" "}
-                  {formatDate(data.prediction_end)}
-                </p>
-
-                <p className="text-sm text-kwift-grey mt-3">
-                  Prediction Model: {data.model}
-                </p>
-
-              </div>
-
-            </section>
-
-            {/* Latest Weather Conditions */}
-            <section className="mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black mb-2">
-                Latest Weather Conditions
-              </h3>
-
-              <p className="text-sm text-kwift-grey mb-4">
-                Based on {formatDate(data.reference_date)}
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-                <div className="bg-white border border-kwift-border rounded-xl p-6">
-                  <p className="text-3xl">🌡️</p>
-
-                  <p className="text-sm text-kwift-grey mt-3">
-                    Temperature
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Temperature_C.toFixed(2)} °C
-                  </p>
+                <div className="relative mt-5 h-3 bg-gray-200 rounded-full" role="meter" aria-label="Experimental flood risk score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.risk_score}>
+                  <div className={`h-full rounded-full ${elevated ? "bg-amber-500" : "bg-green-500"}`} style={{ width: `${data.risk_score}%` }} />
+                  <div aria-hidden="true" className="absolute top-[-3px] bottom-[-3px] w-0.5 bg-kwift-black" style={{ left: `${data.threshold * 100}%` }} />
                 </div>
-
-                <div className="bg-white border border-kwift-border rounded-xl p-6">
-                  <p className="text-3xl">💧</p>
-
-                  <p className="text-sm text-kwift-grey mt-3">
-                    Humidity
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Humidity_pct.toFixed(2)}%
-                  </p>
+                <p className="text-xs text-kwift-grey mt-3">Threshold: {data.threshold * 100}/100</p>
+                <div className="mt-5 pt-4 border-t border-kwift-border">
+                  <p className="text-xs text-kwift-grey">Prediction period</p>
+                  <p className="font-semibold text-sm mt-1">{formatDate(data.prediction_start)} – {formatDate(data.prediction_end)}</p>
+                  <p className="text-xs text-kwift-grey mt-2">Model: {data.model}</p>
                 </div>
+              </section>
 
-                <div className="bg-white border border-kwift-border rounded-xl p-6">
-                  <p className="text-3xl">💨</p>
-
-                  <p className="text-sm text-kwift-grey mt-3">
-                    Estimated Wind Speed
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Wind_Speed_ms.toFixed(2)} m/s
-                  </p>
+              <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6">
+                <h3 className="text-xl font-bold">Weather Conditions</h3>
+                <p className="text-xs text-kwift-grey mt-2">Based on {formatDate(data.reference_date)}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+                  <WeatherCard icon="🌡️" label="Temperature" value={data.weather_inputs.Temperature_C.toFixed(2)} unit=" °C" />
+                  <WeatherCard icon="💧" label="Humidity" value={data.weather_inputs.Humidity_pct.toFixed(2)} unit="%" />
+                  <WeatherCard icon="💨" label="Est. wind speed" value={data.weather_inputs.Wind_Speed_ms.toFixed(2)} unit=" m/s" />
                 </div>
+              </section>
+            </div>
 
-              </div>
-            </section>
-
-            {/* Seven-Day Rainfall Forecast */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black">
-                7-Day Rainfall Forecast
-              </h3>
-
-              <p className="text-sm text-kwift-grey mt-2">
-                Expected daily rainfall in millimetres (mm).
-              </p>
-
-              <div className="overflow-x-auto">
-                <div className="grid grid-cols-7 gap-3 mt-8 min-w-[420px]">
-
-                  {data.rainfall_forecast.map((day) => (
-                    <div key={day.date} className="text-center">
-
-                      <div className="h-40 flex flex-col justify-end items-center">
-
-                        <p className="text-xs font-semibold mb-2">
-                          {day.rainfall_mm.toFixed(1)}
-                        </p>
-
-                        <div
-                          className="w-8 md:w-12 bg-kwift-yellow rounded-t-md"
-                          style={{
-                            height: `${
-                              (day.rainfall_mm / maxRainfall) * 80
-                            }%`
-                          }}
-                        />
-
-                      </div>
-
-                      <p className="text-xs text-kwift-grey mt-3">
-                        {formatDate(day.date).slice(0, 6)}
-                      </p>
-
+            <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-5 mb-5">
+              <RainfallChart forecast={data.rainfall_forecast} source={data.weather_source} />
+              <section className="bg-white border border-kwift-border rounded-xl p-5 sm:p-6">
+                <h3 className="text-xl font-bold">Recent Rainfall</h3>
+                <p className="text-sm text-kwift-grey mt-1">Daily average</p>
+                <div className="divide-y divide-kwift-border mt-3">
+                  {[3, 7, 14].map(days => (
+                    <div key={days} className="flex items-center justify-between gap-3 py-4">
+                      <span className="text-sm text-kwift-grey">Past {days} days</span>
+                      <span className="font-bold text-lg tabular-nums">{data.weather_inputs[`Rainfall_${days}day`].toFixed(2)} <span className="text-xs font-normal text-kwift-grey">mm/day</span></span>
                     </div>
                   ))}
-
                 </div>
-              </div>
+              </section>
+            </div>
 
-              <p className="text-xs text-kwift-grey mt-6">
-                Forecast source: {data.weather_source}
-              </p>
-
+            <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
+              <h3 className="font-semibold text-sm">Important Notice</h3>
+              <p className="text-sm text-kwift-grey mt-2 leading-relaxed">{data.disclaimer}</p>
+              <p className="text-sm text-kwift-grey mt-1 leading-relaxed">Scores are not confirmed flood probabilities. Lower risk does not guarantee safety. Follow official flood warnings.</p>
             </section>
-
-            {/* Recent Rainfall Information */}
-            <section className="bg-white border border-kwift-border rounded-xl p-7 mb-6">
-
-              <h3 className="text-xl font-bold text-kwift-black mb-5">
-                Recent Average Daily Rainfall
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-                <div>
-                  <p className="text-sm text-kwift-grey">
-                    Previous 3 Days
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Rainfall_3day.toFixed(2)} mm/day
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">
-                    Previous 7 Days
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Rainfall_7day.toFixed(2)} mm/day
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-kwift-grey">
-                    Previous 14 Days
-                  </p>
-
-                  <p className="text-2xl font-bold mt-2">
-                    {data.weather_inputs.Rainfall_14day.toFixed(2)} mm/day
-                  </p>
-                </div>
-
-              </div>
-
-            </section>
-
-            {/* Important Notice */}
-            <section className="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
-
-              <h3 className="font-bold text-kwift-black">
-                ℹ️ Important Notice
-              </h3>
-
-              <p className="text-sm text-kwift-grey mt-3 leading-6">
-                {data.disclaimer}
-              </p>
-
-              <p className="text-sm text-kwift-grey mt-2">
-                The model risk score is not a confirmed probability
-                of flooding. Lower Risk does not guarantee safety.
-                Always refer to official authorities for flood warnings.
-              </p>
-
-            </section>
-
           </>
         )}
 
-        {/* Footer */}
-        <footer className="text-center text-xs text-kwift-grey mt-16 pb-6">
-          © 2026 KWIFT | Sarawak, Malaysia
-        </footer>
+        <FloodPushNotifications />
+        <FloodNotificationHistory refreshCount={refreshCount} />
 
+        <footer className="text-center text-xs text-kwift-grey mt-10 pb-4">© 2026 KWIFT</footer>
       </main>
     </div>
   );

@@ -24,6 +24,9 @@ from routes.auth_routes import auth_bp
 from routes.flood_routes import flood_bp
 from routes.volunteer_routes import volunteer_bp
 from routes.admin_routes import admin_bp
+from routes.infrastructure_routes import infrastructure_bp
+from routes.infrastructure_admin_routes import infrastructure_admin_bp
+
 app = Flask(__name__)
 
 app.config["SECRET_KEY"] = os.environ.get(
@@ -48,6 +51,18 @@ app.register_blueprint(auth_bp, url_prefix="/api/auth")
 app.register_blueprint(flood_bp, url_prefix="/api/flood")
 app.register_blueprint(volunteer_bp, url_prefix="/api/volunteer")
 app.register_blueprint(admin_bp, url_prefix="/api/admin")
+app.register_blueprint(authorities_bp, url_prefix="/api/authorities")
+
+app.register_blueprint(
+    infrastructure_bp,
+    url_prefix="/api/infrastructure"
+)
+
+app.register_blueprint(
+    infrastructure_admin_bp,
+    url_prefix="/api/admin/infrastructure"
+)
+
 
 @app.route("/")
 def home():
