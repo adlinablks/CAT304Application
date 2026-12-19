@@ -7,7 +7,8 @@ function AdminDashboard({
   user,
   onLogout,
   onManageActivities,
-  onManageInfrastructure
+  onManageInfrastructure,
+  onManageAuthorities
 }) {
   const [showFlood, setShowFlood] = useState(false);
   const [registrations, setRegistrations] = useState([]);
@@ -265,6 +266,14 @@ function AdminDashboard({
   className="mt-5 ml-3 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
 >
   Manage Infrastructure Reports →
+</button>
+
+{/* MODULE 03 - Manage Authorities Button */}
+<button
+  onClick={onManageAuthorities}
+  className="mt-5 ml-3 bg-kwift-yellow text-kwift-black px-6 py-3 rounded-lg font-semibold hover:brightness-95"
+>
+  Manage Authorities →
 </button>
 
         </div>

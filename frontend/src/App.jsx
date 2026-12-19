@@ -131,6 +131,16 @@ if (
 }
 
 // Admin Dashboard
+// MODULE 03 - Admin Authorities Management
+if (user.role === "admin" && currentPage === "admin-authorities") {
+  return (
+    <AdminLocations
+      user={user}
+      onBack={() => setCurrentPage("dashboard")}
+    />
+  );
+}
+
 if (user.role === "admin") {
   return (
     <AdminDashboard
@@ -142,6 +152,7 @@ if (user.role === "admin") {
       onManageInfrastructure={() =>
         setCurrentPage("admin-infrastructure")
       }
+      onManageAuthorities={() => setCurrentPage("admin-authorities")}
     />
   );
 }
