@@ -98,3 +98,17 @@ def get_all_feedback():
         """).fetchall()
 
         return [dict(row) for row in rows]
+
+# Update feedback status
+def edit_feedback_status(feedback_id, status):
+    with closing(get_db_connection()) as db:
+        row = db.execute("""
+            UPDATE authorities_feedback
+            SET status = ?
+            WHERE id = ?
+            RETURNING *
+        """, (status, feedback_id)).fetchone()
+
+        db.commit()
+
+        return dict(row) if row else None
