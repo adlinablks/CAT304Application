@@ -53,3 +53,11 @@ export function submitFeedback(data) {
 export function getFeedback() {
   return apiRequest("/feedback");
 }
+
+export function updateFeedbackStatus(id, status) {
+  return apiRequest(
+    `/feedback/${id}/status`,
+    "PUT",
+    { status }
+  );
+}

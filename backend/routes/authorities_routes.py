@@ -12,7 +12,8 @@ from models.authorities_model import (
     edit_location,
     remove_location,
     create_feedback,
-    get_all_feedback
+    get_all_feedback,
+    edit_feedback_status
 )
 
 authorities_bp = Blueprint("authorities", __name__)
@@ -275,3 +276,41 @@ def submit_feedback():
 def get_feedback():
 
     return jsonify(get_all_feedback()), 200
+
+# Update feedback status - admin only
+@authorities_bp.route(
+    "/feedback/<int:feedback_id>/status",
+    methods=["PUT"]
+)
+@require_user(admin=True)
+def update_feedback_status(feedback_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "message": "Invalid request"
+        }), 400
+
+    status = data.get("status")
+
+    if status not in [
+        "Pending",
+        "In Progress",
+        "Reviewed"
+    ]:
+        return jsonify({
+            "message": "Invalid feedback status"
+        }), 400
+
+    feedback = edit_feedback_status(
+        feedback_id,
+        status
+    )
+
+    if not feedback:
+        return jsonify({
+            "message": "Feedback not found"
+        }), 404
+
+    return jsonify(feedback), 200
