@@ -40,6 +40,8 @@ def get_all_registrations():
                 r.id AS registration_id,
                 r.status,
                 r.registered_at,
+                r.attendance_status,
+                r.attendance_marked_at,
                 u.id AS user_id,
                 u.full_name,
                 u.email,
@@ -47,7 +49,8 @@ def get_all_registrations():
                 a.id AS activity_id,
                 a.title AS activity_title,
                 a.location,
-                a.date
+                a.date,
+                a.category
             FROM volunteer_registrations r
             JOIN users u ON r.user_id = u.id
             JOIN volunteer_activities a ON r.activity_id = a.id
@@ -354,6 +357,60 @@ def update_registration_status(registration_id):
         connection.rollback()
         print("Update registration error:", error)
         return jsonify({"message": "Failed to update registration"}), 500
+
+    finally:
+        connection.close()
+
+
+# Mark volunteer attendance
+@admin_bp.route("/registrations/<int:registration_id>/attendance", methods=["POST"])
+def update_attendance(registration_id):
+    if not is_admin():
+        return jsonify({"message": "Admin access required"}), 403
+
+    data = request.get_json(silent=True) or {}
+    attendance_status = data.get("attendance_status", "")
+
+    if attendance_status not in ["Present", "Absent"]:
+        return jsonify({
+            "message": "Attendance must be Present or Absent"
+        }), 400
+
+    connection = get_db_connection()
+
+    try:
+        registration = connection.execute("""
+            SELECT id, status
+            FROM volunteer_registrations
+            WHERE id = ?
+            FOR UPDATE
+        """, (registration_id,)).fetchone()
+
+        if not registration:
+            return jsonify({"message": "Registration not found"}), 404
+
+        if registration["status"] != "Approved":
+            return jsonify({
+                "message": "Only approved volunteers can have attendance marked"
+            }), 400
+
+        connection.execute("""
+            UPDATE volunteer_registrations
+            SET attendance_status = ?,
+                attendance_marked_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (attendance_status, registration_id))
+
+        connection.commit()
+
+        return jsonify({
+            "message": f"Attendance marked as {attendance_status} successfully"
+        }), 200
+
+    except Exception as error:
+        connection.rollback()
+        print("Attendance update error:", error)
+        return jsonify({"message": "Failed to update attendance"}), 500
 
     finally:
         connection.close()
