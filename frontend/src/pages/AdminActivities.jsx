@@ -12,7 +12,7 @@ const emptyForm = {
   capacity: 50
 };
 
-// Convert different backend response formats into a consistent array.
+// Convert backend responses into a consistent array.
 function normalizeActivities(data) {
   let activityList = [];
 
@@ -43,6 +43,7 @@ function AdminActivities({ onBack }) {
   const [editingId, setEditingId] = useState(null);
 
   const [showForm, setShowForm] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [loadingRegistrations, setLoadingRegistrations] = useState(true);
 
@@ -80,11 +81,12 @@ function AdminActivities({ onBack }) {
         throw new Error(data.message || "Failed to load activities.");
       }
 
-      if (
-        !Array.isArray(data) &&
-        !Array.isArray(data?.activities) &&
-        !Array.isArray(data?.data)
-      ) {
+      const validResponse =
+        Array.isArray(data) ||
+        Array.isArray(data?.activities) ||
+        Array.isArray(data?.data);
+
+      if (!validResponse) {
         console.error("Unexpected activities API response:", data);
         throw new Error("Unexpected response format from the server.");
       }
@@ -93,9 +95,9 @@ function AdminActivities({ onBack }) {
       setMessage("");
     } catch (error) {
       console.error("Failed to load activities:", error);
-      setActivities([]);
-      setMessage(error.message || "Unable to connect to the server.");
+      setMessage(error.message || "Unable to load activities.");
       setMessageType("error");
+      setActivities([]);
     } finally {
       setLoading(false);
     }
@@ -132,6 +134,7 @@ function AdminActivities({ onBack }) {
 
       setRegistrations(formattedRegistrations);
 
+      // Keep the registration details popup updated.
       setSelectedRegistration((previous) => {
         if (!previous) return null;
 
@@ -286,6 +289,36 @@ function AdminActivities({ onBack }) {
     }
   }
 
+  // Approve or reject one registration.
+  async function updateStatus(registrationId, status) {
+    try {
+      const response = await fetch(
+        `${API_URL}/registrations/${registrationId}/status`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ status })
+        }
+      );
+
+      const data = await response.json();
+
+      setMessage(data.message || "Registration status updated.");
+      setMessageType(response.ok ? "success" : "error");
+
+      if (response.ok) {
+        await loadRegistrations();
+      }
+    } catch (error) {
+      console.error("Status update error:", error);
+      setMessage("Unable to update registration.");
+      setMessageType("error");
+    }
+  }
+
   // Open the application review popup.
   function handleReviewApplications(activity) {
     setSelectedReviewActivity(activity);
@@ -429,6 +462,34 @@ function AdminActivities({ onBack }) {
     }
   }
 
+  // Get approved volunteers for the selected activity.
+  const attendanceRegistrations = selectedAttendanceActivity
+    ? registrations.filter(
+        (item) =>
+          String(item.activity_id) ===
+            String(selectedAttendanceActivity.id) &&
+          item.status === "Approved"
+      )
+    : [];
+
+  // Attendance statistics for an activity.
+  function getAttendanceCount(activityId) {
+    const approved = registrations.filter(
+      (item) =>
+        String(item.activity_id) === String(activityId) &&
+        item.status === "Approved"
+    );
+
+    const present = approved.filter(
+      (item) => item.attendance_status === "Present"
+    ).length;
+
+    return {
+      total: approved.length,
+      present
+    };
+  }
+
   // Mark volunteer attendance.
   async function updateAttendance(registrationId, attendanceStatus) {
     try {
@@ -463,34 +524,6 @@ function AdminActivities({ onBack }) {
       setMessage("Unable to update attendance.");
       setMessageType("error");
     }
-  }
-
-  // Get approved volunteers for the selected activity.
-  const attendanceRegistrations = selectedAttendanceActivity
-    ? registrations.filter(
-        (item) =>
-          String(item.activity_id) ===
-            String(selectedAttendanceActivity.id) &&
-          item.status === "Approved"
-      )
-    : [];
-
-  // Attendance statistics for an activity.
-  function getAttendanceCount(activityId) {
-    const approved = registrations.filter(
-      (item) =>
-        String(item.activity_id) === String(activityId) &&
-        item.status === "Approved"
-    );
-
-    const present = approved.filter(
-      (item) => item.attendance_status === "Present"
-    ).length;
-
-    return {
-      total: approved.length,
-      present
-    };
   }
 
   // Search and filter registrations.
@@ -532,11 +565,11 @@ function AdminActivities({ onBack }) {
     <div className="min-h-screen bg-kwift-cream">
       {/* Header */}
       <header className="bg-kwift-black text-white px-8 py-5">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold">KWIFT</h1>
             <p className="text-sm text-gray-300">
-              Admin Activity Management
+              Admin Volunteer Management
             </p>
           </div>
 
@@ -549,14 +582,16 @@ function AdminActivities({ onBack }) {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-10">
+      <main className="max-w-7xl mx-auto px-6 py-10">
         {/* Page Heading */}
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
           <div>
-            <h2 className="text-3xl font-bold">Manage Activities</h2>
+            <h2 className="text-3xl font-bold">
+              Manage Volunteer Activities
+            </h2>
 
             <p className="text-kwift-grey mt-2">
-              Create, edit and manage volunteer activities.
+              Create activities and manage volunteer registrations.
             </p>
           </div>
 
@@ -581,114 +616,128 @@ function AdminActivities({ onBack }) {
           </div>
         )}
 
-        {/* Activity List */}
-        {loading ? (
-          <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
-            <p className="text-kwift-grey">Loading activities...</p>
+        {/* Activity Management */}
+        <section className="mb-12">
+          <div className="flex justify-between items-center mb-5">
+            <h3 className="text-xl font-bold">
+              Volunteer Activities
+            </h3>
           </div>
-        ) : activities.length === 0 ? (
-          <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
-            <p className="text-kwift-grey">
-              No activities have been created yet.
+
+          {loading ? (
+            <p className="text-center text-kwift-grey p-8">
+              Loading activities...
             </p>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {activities.map((activity) => {
-              const attendanceCount = getAttendanceCount(activity.id);
-              const pendingCount = getPendingCount(activity.id);
+          ) : activities.length === 0 ? (
+            <div className="bg-white border border-kwift-border rounded-xl p-8 text-center">
+              <p className="text-kwift-grey">
+                No activities have been created yet.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {activities.map((activity) => {
+                const attendanceCount = getAttendanceCount(activity.id);
+                const pendingCount = getPendingCount(activity.id);
 
-              return (
-                <div
-                  key={activity.id}
-                  className="bg-white border border-kwift-border rounded-xl p-6"
-                >
-                  <span className="text-sm text-kwift-red font-semibold">
-                    {activity.category}
-                  </span>
+                return (
+                  <div
+                    key={activity.id}
+                    className="bg-white border border-kwift-border rounded-xl p-6"
+                  >
+                    <span className="text-sm text-kwift-red font-semibold">
+                      {activity.category}
+                    </span>
 
-                  <h3 className="text-lg font-bold mt-3">
-                    {activity.title}
-                  </h3>
+                    <h3 className="text-lg font-bold mt-3">
+                      {activity.title}
+                    </h3>
 
-                  <p className="text-sm text-kwift-grey mt-3">
-                    {activity.description}
-                  </p>
-
-                  <div className="text-sm mt-5 space-y-2">
-                    <p>📍 {activity.location}</p>
-                    <p>📅 {activity.date}</p>
-                    <p>
-                      👥 Maximum Volunteers: {activity.capacity}
+                    <p className="text-sm text-kwift-grey mt-3">
+                      {activity.description}
                     </p>
-                  </div>
 
-                  {/* Application Review Section */}
-                  <div className="mt-5 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <div className="flex justify-between items-center gap-2">
-                      <p className="text-sm font-semibold">Applications</p>
-
-                      <span className="bg-yellow-200 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full">
-                        {pendingCount} Pending
-                      </span>
+                    <div className="text-sm mt-5 space-y-2">
+                      <p>📍 {activity.location}</p>
+                      <p>📅 {activity.date}</p>
+                      <p>
+                        👥 Maximum Volunteers: {activity.capacity}
+                      </p>
                     </div>
 
-                    <p className="text-xs text-kwift-grey mt-2">
-                      Review and approve volunteer applications.
-                    </p>
+                    {/* Application Review Section */}
+                    <div className="mt-5 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                      <div className="flex justify-between items-center gap-2">
+                        <p className="text-sm font-semibold">
+                          Applications
+                        </p>
 
-                    <button
-                      onClick={() => handleReviewApplications(activity)}
-                      className="w-full mt-3 bg-kwift-yellow text-kwift-black py-2 rounded-lg text-sm font-semibold hover:brightness-95"
-                    >
-                      Review Applications
-                    </button>
+                        <span className="bg-yellow-200 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full">
+                          {pendingCount} Pending
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-kwift-grey mt-2">
+                        Review and approve volunteer applications.
+                      </p>
+
+                      <button
+                        onClick={() => handleReviewApplications(activity)}
+                        className="w-full mt-3 bg-kwift-yellow text-kwift-black py-2 rounded-lg text-sm font-semibold hover:brightness-95"
+                      >
+                        Review Applications
+                      </button>
+                    </div>
+
+                    {/* Attendance Section */}
+                    <div className="mt-4 p-4 bg-kwift-cream rounded-lg">
+                      <p className="text-sm font-semibold">
+                        Attendance
+                      </p>
+
+                      <p className="text-xs text-kwift-grey mt-1">
+                        {attendanceCount.present} of {attendanceCount.total} volunteers present
+                      </p>
+
+                      <button
+                        onClick={() =>
+                          setSelectedAttendanceActivity(activity)
+                        }
+                        className="w-full mt-3 bg-kwift-black text-white py-2 rounded-lg text-sm font-semibold hover:opacity-90"
+                      >
+                        Manage Attendance
+                      </button>
+                    </div>
+
+                    {/* Edit and Delete */}
+                    <div className="flex gap-3 mt-5">
+                      <button
+                        onClick={() => handleEdit(activity)}
+                        className="flex-1 bg-kwift-yellow text-kwift-black py-2 rounded-lg font-semibold"
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        onClick={() => handleDelete(activity.id)}
+                        className="flex-1 bg-red-100 text-red-700 py-2 rounded-lg font-semibold hover:bg-red-200"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
-
-                  {/* Attendance Section */}
-                  <div className="mt-4 p-4 bg-kwift-cream rounded-lg">
-                    <p className="text-sm font-semibold">Attendance</p>
-
-                    <p className="text-xs text-kwift-grey mt-1">
-                      {attendanceCount.present} of {attendanceCount.total} volunteers present
-                    </p>
-
-                    <button
-                      onClick={() =>
-                        setSelectedAttendanceActivity(activity)
-                      }
-                      className="w-full mt-3 bg-kwift-black text-white py-2 rounded-lg text-sm font-semibold hover:opacity-90"
-                    >
-                      Manage Attendance
-                    </button>
-                  </div>
-
-                  {/* Edit and Delete */}
-                  <div className="flex gap-3 mt-5">
-                    <button
-                      onClick={() => handleEdit(activity)}
-                      className="flex-1 bg-kwift-yellow text-kwift-black py-2 rounded-lg font-semibold"
-                    >
-                      Edit
-                    </button>
-
-                    <button
-                      onClick={() => handleDelete(activity.id)}
-                      className="flex-1 bg-red-100 text-red-700 py-2 rounded-lg font-semibold hover:bg-red-200"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* All Registrations */}
-        <section className="bg-white border border-kwift-border rounded-xl mt-10 overflow-hidden">
+        <section className="bg-white border border-kwift-border rounded-xl overflow-hidden">
           <div className="p-6 border-b border-kwift-border">
-            <h3 className="text-xl font-bold">All Registrations</h3>
+            <h3 className="text-xl font-bold">
+              All Registrations
+            </h3>
 
             <p className="text-sm text-kwift-grey mt-1">
               View all volunteer applications and their current statuses.
@@ -765,9 +814,11 @@ function AdminActivities({ onBack }) {
                         <p className="font-semibold">
                           {item.full_name || "Unknown"}
                         </p>
+
                         <p className="text-xs text-kwift-grey">
                           {item.email || "No email"}
                         </p>
+
                         <p className="text-xs text-kwift-grey">
                           {item.phone || "No phone"}
                         </p>
@@ -777,6 +828,7 @@ function AdminActivities({ onBack }) {
                         <p className="font-semibold">
                           {item.title || "Unknown activity"}
                         </p>
+
                         <p className="text-xs text-kwift-grey">
                           {item.category || "Not specified"}
                         </p>
@@ -829,7 +881,7 @@ function AdminActivities({ onBack }) {
         </div>
       </main>
 
-      {/* Add/Edit Popup */}
+      {/* Add/Edit Activity Popup */}
       {showForm && (
         <div
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
@@ -857,6 +909,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Activity Title
                 </label>
+
                 <input
                   type="text"
                   name="title"
@@ -872,6 +925,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Location
                 </label>
+
                 <input
                   type="text"
                   name="location"
@@ -887,6 +941,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Date
                 </label>
+
                 <input
                   type="text"
                   name="date"
@@ -902,6 +957,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Category
                 </label>
+
                 <input
                   type="text"
                   name="category"
@@ -917,6 +973,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Maximum Volunteers
                 </label>
+
                 <input
                   type="number"
                   name="capacity"
@@ -928,6 +985,7 @@ function AdminActivities({ onBack }) {
                   className="w-full border border-kwift-border rounded-lg px-4 py-3"
                   placeholder="Enter maximum volunteers"
                 />
+
                 <p className="text-xs text-kwift-grey mt-2">
                   Set the maximum number of active volunteer registrations.
                 </p>
@@ -937,6 +995,7 @@ function AdminActivities({ onBack }) {
                 <label className="block text-sm font-semibold mb-2">
                   Description
                 </label>
+
                 <textarea
                   name="description"
                   value={formData.description}
@@ -984,6 +1043,7 @@ function AdminActivities({ onBack }) {
                 <p className="text-kwift-red font-semibold text-xs uppercase tracking-wider">
                   Application Details
                 </p>
+
                 <h3 className="text-2xl font-bold mt-1">
                   Volunteer Information
                 </h3>
@@ -999,7 +1059,10 @@ function AdminActivities({ onBack }) {
 
             <div className="space-y-5">
               <div>
-                <p className="text-xs text-kwift-grey">Volunteer Name</p>
+                <p className="text-xs text-kwift-grey">
+                  Volunteer Name
+                </p>
+
                 <p className="font-semibold">
                   {selectedRegistration.full_name || "Not available"}
                 </p>
@@ -1008,6 +1071,7 @@ function AdminActivities({ onBack }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-kwift-grey">Email</p>
+
                   <p className="font-medium break-all">
                     {selectedRegistration.email || "Not available"}
                   </p>
@@ -1015,6 +1079,7 @@ function AdminActivities({ onBack }) {
 
                 <div>
                   <p className="text-xs text-kwift-grey">Phone</p>
+
                   <p className="font-medium">
                     {selectedRegistration.phone || "Not available"}
                   </p>
@@ -1025,6 +1090,7 @@ function AdminActivities({ onBack }) {
 
               <div>
                 <p className="text-xs text-kwift-grey">Activity</p>
+
                 <p className="font-semibold">
                   {selectedRegistration.title || "Not available"}
                 </p>
@@ -1033,6 +1099,7 @@ function AdminActivities({ onBack }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-kwift-grey">Category</p>
+
                   <p className="font-medium">
                     {selectedRegistration.category || "Not available"}
                   </p>
@@ -1040,6 +1107,7 @@ function AdminActivities({ onBack }) {
 
                 <div>
                   <p className="text-xs text-kwift-grey">Location</p>
+
                   <p className="font-medium">
                     {selectedRegistration.location || "Not available"}
                   </p>
@@ -1048,6 +1116,7 @@ function AdminActivities({ onBack }) {
 
               <div>
                 <p className="text-xs text-kwift-grey">Activity Date</p>
+
                 <p className="font-medium">
                   {selectedRegistration.date || "Not available"}
                 </p>
@@ -1060,6 +1129,7 @@ function AdminActivities({ onBack }) {
                   <p className="text-xs text-kwift-grey">
                     Registration Status
                   </p>
+
                   <p className="font-semibold">
                     {selectedRegistration.status || "Not available"}
                   </p>
@@ -1069,6 +1139,7 @@ function AdminActivities({ onBack }) {
                   <p className="text-xs text-kwift-grey">
                     Attendance Status
                   </p>
+
                   <p className="font-semibold">
                     {selectedRegistration.attendance_status || "Not Marked"}
                   </p>
@@ -1076,6 +1147,7 @@ function AdminActivities({ onBack }) {
 
                 <div>
                   <p className="text-xs text-kwift-grey">Submitted At</p>
+
                   <p className="font-medium text-sm">
                     {formatDate(selectedRegistration.registered_at)}
                   </p>
@@ -1085,6 +1157,7 @@ function AdminActivities({ onBack }) {
                   <p className="text-xs text-kwift-grey">
                     Attendance Marked At
                   </p>
+
                   <p className="font-medium text-sm">
                     {formatDate(selectedRegistration.attendance_marked_at)}
                   </p>

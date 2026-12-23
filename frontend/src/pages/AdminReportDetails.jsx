@@ -11,11 +11,10 @@ const CATEGORIES = [
   "Landslide",
   "Burst Pipe",
   "Drainage Issues",
-  "Illegal Logging",
   "Broken Culvert",
   "Damaged River Bank",
   "Silt Accumulation",
-  "Poor Water Quality",
+  "Poor Water Supply Quality",
   "Other"
 ];
 
@@ -87,42 +86,53 @@ function AdminReportDetails({ reportId, onBack }) {
     }
   }
 
-  // Retrieve authorities from Module 3
-  async function loadAuthorities() {
+  // Retrieve authorities from the authority directory
+async function loadAuthorities(confirmedCategory) {
+  setAuthorities([]);
 
-    try {
+  if (!confirmedCategory) return;
 
-      const response = await fetch(
-        `${API_URL}/authorities`,
-        {
-          credentials: "include"
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to retrieve authorities."
-        );
+  try {
+    const response = await fetch(
+      `${API_URL}/authorities?category=${encodeURIComponent(
+        confirmedCategory
+      )}`,
+      {
+        credentials: "include"
       }
+    );
 
-      setAuthorities(data.authorities || []);
+    const data = await response.json();
 
-    } catch (error) {
-
-      setAuthorities([]);
-      setError(error.message);
-
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Unable to retrieve authorities."
+      );
     }
+
+    setAuthorities(data.authorities || []);
+
+  } catch (error) {
+    setAuthorities([]);
+    setError(error.message);
   }
+}
 
   useEffect(() => {
+  loadReport();
+}, [reportId]);
 
-    loadReport();
-    loadAuthorities();
 
-  }, [reportId]);
+useEffect(() => {
+  setAuthorityId("");
+
+  if (report?.status === "Verified") {
+    loadAuthorities(report.category);
+  } else {
+    setAuthorities([]);
+  }
+
+}, [report?.id, report?.category, report?.status]);
 
   // Perform administrator actions
   async function performAction(action, body) {
@@ -876,6 +886,24 @@ function AdminReportDetails({ reportId, onBack }) {
                       Responsible Authority
                     </label>
 
+                    <div className="bg-kwift-cream border border-kwift-border rounded-lg p-3 mb-4">
+
+  <p className="text-xs text-kwift-grey">
+    Confirmed Category
+  </p>
+
+  <p className="font-semibold mt-1">
+    {report.category}
+  </p>
+
+  <p className="text-xs text-kwift-grey mt-2">
+    Only authorities eligible for this report category
+    are displayed. Select the organisation responsible
+    for the incident location and infrastructure.
+  </p>
+
+</div>
+
                     <select
                       value={authorityId}
                       onChange={(event) =>
@@ -938,7 +966,8 @@ function AdminReportDetails({ reportId, onBack }) {
                       onClick={handleAssign}
                       disabled={
                         processing ||
-                        authorities.length === 0
+                        authorities.length === 0 ||
+                        !selectedAuthority
                       }
                       className="w-full bg-kwift-yellow text-kwift-black font-semibold rounded-lg p-3 mt-5 disabled:opacity-50"
                     >

@@ -1,5 +1,11 @@
 from database.db import get_db_connection
 
+from services.infrastructure_assignment import (
+    MAINTENANCE_AUTHORITY_IDS,
+    get_eligible_authority_ids,
+    is_eligible_authority
+)
+
 
 # Retrieve all infrastructure reports
 def get_all_reports():
@@ -76,28 +82,48 @@ def get_admin_report_details(report_id):
         connection.close()
 
 
-# Retrieve available authorities from Module 3
-def get_available_authorities():
+# Retrieve eligible infrastructure maintenance authorities
+def get_available_authorities(category=None):
+
+    if category is None:
+        authority_ids = MAINTENANCE_AUTHORITY_IDS
+    else:
+        authority_ids = get_eligible_authority_ids(category)
+
+    if not authority_ids:
+        return []
+
     connection = get_db_connection()
 
     try:
-        authorities = connection.execute("""
+        placeholders = ", ".join(
+            ["?"] * len(authority_ids)
+        )
+
+        authorities = connection.execute(f"""
             SELECT
                 id,
                 name,
                 category,
                 area,
                 address,
-                contact
+                contact,
+                hours,
+                latitude,
+                longitude
             FROM public.authorities_locations
-            WHERE category IN (
+            WHERE id IN ({placeholders})
+            AND category IN (
                 'authority',
                 'water_provider'
             )
             ORDER BY name ASC
-        """).fetchall()
+        """, tuple(authority_ids)).fetchall()
 
-        return [dict(authority) for authority in authorities]
+        return [
+            dict(authority)
+            for authority in authorities
+        ]
 
     finally:
         connection.close()
@@ -247,7 +273,7 @@ def assign_report(report_id, admin_id, authority_id):
 
     try:
         report = connection.execute("""
-            SELECT id, status
+            SELECT id, status, category
             FROM public.infrastructure_reports
             WHERE id = ?
             FOR UPDATE
@@ -259,6 +285,16 @@ def assign_report(report_id, admin_id, authority_id):
         if report["status"] != "Verified":
             raise ValueError(
                 "Report must be verified before assignment"
+            )
+
+                # Validate authority against the confirmed report category
+        if not is_eligible_authority(
+            report["category"],
+            authority_id
+        ):
+            raise ValueError(
+                "The selected authority is not eligible "
+                "for this report category"
             )
 
         authority = connection.execute("""

@@ -1,4 +1,7 @@
-
+from psycopg2.errors import ForeignKeyViolation
+from services.infrastructure_assignment import (
+    MAINTENANCE_AUTHORITY_IDS
+)
 from functools import wraps
 from flask import Blueprint, request, jsonify, session, g
 
@@ -9,7 +12,8 @@ from models.authorities_model import (
     edit_location,
     remove_location,
     create_feedback,
-    get_all_feedback
+    get_all_feedback,
+    edit_feedback_status
 )
 
 authorities_bp = Blueprint("authorities", __name__)
@@ -156,6 +160,22 @@ def update_location(location_id):
             "message": "Invalid location details"
         }), 400
 
+    # Protect organisations used by Module 2
+    if (
+        location_id in MAINTENANCE_AUTHORITY_IDS
+        and data["category"] not in [
+            "authority",
+            "water_provider"
+        ]
+    ):
+        return jsonify({
+            "message": (
+                "This organisation is used for infrastructure "
+                "maintenance and cannot be changed into "
+                "a water distribution centre."
+            )
+        }), 409
+
     location = edit_location(location_id, values)
 
     if not location:
@@ -174,14 +194,24 @@ def update_location(location_id):
 @require_user(admin=True)
 def delete_location(location_id):
 
-    if not remove_location(location_id):
-        return jsonify({
-            "message": "Location not found"
-        }), 404
+    try:
+        if not remove_location(location_id):
+            return jsonify({
+                "message": "Location not found"
+            }), 404
 
-    return jsonify({
-        "message": "Location deleted"
-    }), 200
+        return jsonify({
+            "message": "Location deleted"
+        }), 200
+
+    except ForeignKeyViolation:
+        return jsonify({
+            "message": (
+                "This authority cannot be deleted because "
+                "it is linked to infrastructure reports "
+                "or authority staff accounts."
+            )
+        }), 409
 
 
 # Submit feedback
@@ -246,3 +276,41 @@ def submit_feedback():
 def get_feedback():
 
     return jsonify(get_all_feedback()), 200
+
+# Update feedback status - admin only
+@authorities_bp.route(
+    "/feedback/<int:feedback_id>/status",
+    methods=["PUT"]
+)
+@require_user(admin=True)
+def update_feedback_status(feedback_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "message": "Invalid request"
+        }), 400
+
+    status = data.get("status")
+
+    if status not in [
+        "Pending",
+        "In Progress",
+        "Reviewed"
+    ]:
+        return jsonify({
+            "message": "Invalid feedback status"
+        }), 400
+
+    feedback = edit_feedback_status(
+        feedback_id,
+        status
+    )
+
+    if not feedback:
+        return jsonify({
+            "message": "Feedback not found"
+        }), 404
+
+    return jsonify(feedback), 200

@@ -62,6 +62,9 @@ async function handleNewReport(reportData) {
   formData.append("category", reportData.category);
   formData.append("description", reportData.description);
 
+  // reCAPTCHA verification token
+  formData.append("captcha_token", reportData.captchaToken);
+
   // Incident location
   formData.append("latitude", String(reportData.latitude));
   formData.append("longitude", String(reportData.longitude));
