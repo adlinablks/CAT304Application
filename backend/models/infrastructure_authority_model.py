@@ -294,7 +294,7 @@ def update_report_workflow(report_id, user_id, action, notes=None):
             history_action = "Progress Updated"
             history_notes = notes
 
-        # ACTION 4: Resolve report
+                # ACTION 4: Resolve report
         elif action == "resolve":
 
             if previous_status != "In Progress":
@@ -302,24 +302,18 @@ def update_report_workflow(report_id, user_id, action, notes=None):
                     "Only in-progress reports can be resolved."
                 )
 
-            if not notes:
-                raise ValueError(
-                    "Resolution notes are required."
-                )
-
             new_status = "Resolved"
 
             connection.execute("""
                 UPDATE public.infrastructure_reports
                 SET status = ?,
-                    repair_notes = ?,
                     resolved_at = NOW(),
                     updated_at = NOW()
                 WHERE id = ?
-            """, (new_status, notes, report_id))
+            """, (new_status, report_id))
 
             history_action = "Resolved"
-            history_notes = notes
+            history_notes = None
 
         else:
             raise ValueError("Invalid maintenance action.")

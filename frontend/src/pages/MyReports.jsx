@@ -23,15 +23,50 @@ function MyReports({
 
   const totalReports = reports.length;
 
-  const resolvedReports = reports.filter(
-    (report) => report.status === "Resolved"
-  ).length;
-
-  const activeReports = reports.filter(
+// Group reports according to their current status
+const activeReportList = reports.filter(
   (report) =>
     report.status !== "Resolved" &&
     report.status !== "Rejected"
-).length;
+);
+
+const resolvedReportList = reports.filter(
+  (report) => report.status === "Resolved"
+);
+
+const rejectedReportList = reports.filter(
+  (report) => report.status === "Rejected"
+);
+
+// Report statistics
+const activeReports = activeReportList.length;
+const resolvedReports = resolvedReportList.length;
+const rejectedReports = rejectedReportList.length;
+
+// Report display sections
+const reportSections = [
+  {
+    title: "Active Reports",
+    reports: activeReportList,
+    colour: "text-amber-700",
+    badgeColour: "bg-amber-100 text-amber-800",
+    emptyMessage: "You have no active reports.",
+  },
+  {
+    title: "Resolved Reports History",
+    reports: resolvedReportList,
+    colour: "text-green-700",
+    badgeColour: "bg-green-100 text-green-800",
+    emptyMessage: "You have no resolved reports yet.",
+  },
+  {
+    title: "Rejected Reports History",
+    reports: rejectedReportList,
+    colour: "text-red-700",
+    badgeColour: "bg-red-100 text-red-800",
+    emptyMessage: "You have no rejected reports.",
+  },
+];
 
   return (
     <div className="min-h-screen bg-kwift-cream">
@@ -89,30 +124,53 @@ function MyReports({
 )}
 
         {/* Report Statistics */}
-        <section className="grid grid-cols-3 gap-3 mb-6">
+<section className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
 
-          <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold">
-              {totalReports}
-            </p>
-            <p className="text-sm text-kwift-grey">Total</p>
-          </div>
+  {/* Total Reports */}
+  <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
+    <p className="text-2xl font-bold">
+      {totalReports}
+    </p>
 
-          <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-amber-600">
-              {activeReports}
-            </p>
-            <p className="text-sm text-kwift-grey">Active</p>
-          </div>
+    <p className="text-sm text-kwift-grey">
+      Total
+    </p>
+  </div>
 
-          <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-green-700">
-              {resolvedReports}
-            </p>
-            <p className="text-sm text-kwift-grey">Resolved</p>
-          </div>
+  {/* Active Reports */}
+  <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
+    <p className="text-2xl font-bold text-amber-600">
+      {activeReports}
+    </p>
 
-        </section>
+    <p className="text-sm text-kwift-grey">
+      Active
+    </p>
+  </div>
+
+  {/* Resolved Reports */}
+  <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
+    <p className="text-2xl font-bold text-green-700">
+      {resolvedReports}
+    </p>
+
+    <p className="text-sm text-kwift-grey">
+      Resolved
+    </p>
+  </div>
+
+  {/* Rejected Reports */}
+  <div className="bg-white border border-kwift-border rounded-xl p-4 text-center">
+    <p className="text-2xl font-bold text-red-700">
+      {rejectedReports}
+    </p>
+
+    <p className="text-sm text-kwift-grey">
+      Rejected
+    </p>
+  </div>
+
+</section>
 
         {/* Report List */}
         <section className="space-y-4">
@@ -133,7 +191,52 @@ function MyReports({
 
           ) : (
 
-            reports.map((report) => (
+            reportSections.map((section) => (
+
+  <section key={section.title} className="mb-10">
+
+    {/* Section Heading */}
+    <div className="border-b border-kwift-border pb-4 mb-4">
+
+      <div className="flex items-center gap-3 flex-wrap">
+
+        <h3 className={`text-xl font-bold ${section.colour}`}>
+          {section.title}
+        </h3>
+
+        <span
+          className={`text-xs font-semibold px-3 py-1 rounded-full ${
+            section.badgeColour
+          }`}
+        >
+          {section.reports.length}{" "}
+          {section.reports.length === 1 ? "report" : "reports"}
+        </span>
+
+      </div>
+
+      <p className="text-sm text-kwift-grey mt-2">
+        {section.description}
+      </p>
+
+    </div>
+
+    {/* Empty Section */}
+    {section.reports.length === 0 ? (
+
+      <div className="bg-white border border-kwift-border rounded-xl p-6 text-center">
+
+        <p className="text-sm text-kwift-grey">
+          {section.emptyMessage}
+        </p>
+
+      </div>
+
+    ) : (
+
+      <div className="space-y-4">
+
+        {section.reports.map((report) => (
 
               <div
                 key={report.id}
@@ -163,9 +266,7 @@ function MyReports({
                   {report.category}
                 </h3>
 
-                <p className="text-sm text-kwift-grey mt-2 break-words">
-                  {report.description}
-                </p>
+          
 
                {/* Incident Location */}
 {report.latitude != null &&
@@ -265,15 +366,26 @@ function MyReports({
                 </p>
 
 {/* Report Progress Tracking */}
-<ReportTracking reportId={report.id} />
+<ReportTracking
+  reportId={report.id}
+  reportStatus={report.status}
+/>
 
-</div>
+              </div>
 
-))
+            ))}
 
-          )}
+          </div>
 
-        </section>
+        )}
+
+      </section>
+
+    ))
+
+  )}
+
+</section>
 
         {/* New Report Button */}
         <button
