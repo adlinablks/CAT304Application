@@ -1,3 +1,4 @@
+
 from database.flood_push_subscriptions import validate_endpoint
 from database.flood_push_subscriptions import (
     get_vapid_public_key,
@@ -28,10 +29,39 @@ from machine_learning.predict_risk import predict_risk
 from machine_learning.model_status import get_model_status
 from database.db import get_db_connection
 import math
+import os
+
 
 # Create a Blueprint for the Flood Prediction Module
 flood_bp = Blueprint("flood", __name__)
 retraining_lock = Lock()
+
+
+# Check whether a request comes from an approved frontend
+def is_allowed_request_origin():
+
+    origin = request.headers.get("Origin")
+
+    if not origin:
+        return False
+
+    allowed_origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ]
+
+    # Include deployed frontend URLs from environment variables
+    frontend_urls = os.getenv("FRONTEND_URL", "")
+
+    for frontend_url in frontend_urls.split(","):
+
+        frontend_url = frontend_url.strip().rstrip("/")
+
+        if frontend_url:
+            allowed_origins.append(frontend_url)
+
+    return origin.rstrip("/") in allowed_origins
+
 
 # Required weather features
 FEATURES = [
@@ -98,6 +128,7 @@ def flood_prediction():
             "error": str(error)
         }), 400
 
+
 # Automatically generate updated flood risk prediction
 @flood_bp.route("/live", methods=["GET"])
 def live_flood_prediction():
@@ -131,6 +162,8 @@ def live_flood_prediction():
         return jsonify({
             "error": "Unable to generate flood risk prediction"
         }), 500
+
+
 # Verify administrator access
 def check_admin_access():
 
@@ -170,6 +203,7 @@ def check_admin_access():
         }), 403
 
     return None
+
 
 # Retrieve administrator model status
 @flood_bp.route("/model-status", methods=["GET"])
@@ -232,12 +266,7 @@ def upload_dataset(save_candidate):
         # Protect persistent storage operations
         if save_candidate:
 
-            allowed_origins = [
-                "http://localhost:5173",
-                "http://127.0.0.1:5173"
-            ]
-
-            if request.headers.get("Origin") not in allowed_origins:
+            if not is_allowed_request_origin():
                 return jsonify({
                     "error": "Request origin not allowed"
                 }), 403
@@ -319,6 +348,7 @@ def upload_dataset(save_candidate):
             "error": "Unable to process uploaded dataset"
         }), 500
 
+
 # Retrieve saved candidate dataset versions
 @flood_bp.route("/datasets", methods=["GET"])
 def get_saved_datasets():
@@ -349,6 +379,7 @@ def get_saved_datasets():
             "error": "Unable to retrieve saved datasets"
         }), 500
 
+
 # Retrain model using a saved candidate dataset
 @flood_bp.route("/retrain-model", methods=["POST"])
 def retrain_model():
@@ -361,10 +392,7 @@ def retrain_model():
             return access_error
 
         # Verify request origin
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -432,10 +460,7 @@ def activate_model():
             return access_error
 
         # Verify request origin
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -512,10 +537,7 @@ def generate_flood_notification():
             }), 401
 
         # Verify request origin
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -566,6 +588,7 @@ def generate_flood_notification():
         return jsonify({
             "error": "Unable to generate notification"
         }), 500
+
 
 # Retrieve user's flood notification history
 @flood_bp.route("/notifications", methods=["GET"])
@@ -619,10 +642,7 @@ def read_flood_notification(notification_id):
             }), 401
 
         # Verify request origin
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -690,10 +710,7 @@ def subscribe_flood_push():
                 "error": "Login required"
             }), 401
 
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -754,10 +771,7 @@ def unsubscribe_flood_push():
                 "error": "Login required"
             }), 401
 
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -826,10 +840,7 @@ def flood_push_status():
                 "error": "Login required"
             }), 401
 
-        if request.headers.get("Origin") not in [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173"
-        ]:
+        if not is_allowed_request_origin():
             return jsonify({
                 "error": "Request origin not allowed"
             }), 403
@@ -903,5 +914,3 @@ def flood_push_status():
         return jsonify({
             "error": "Unable to retrieve subscription status"
         }), 500
-
-
