@@ -1,3 +1,4 @@
+
 import json
 import pandas as pd
 
@@ -126,7 +127,10 @@ def get_live_prediction():
             "%Y-%m-%d"
         ),
 
-        "weather_source": "Open-Meteo",
+        # Use the actual weather provider
+        "weather_source": data.get(
+            "weather_source", "Unknown"
+        ),
 
         "weather_inputs": weather_input,
 
@@ -159,4 +163,3 @@ if __name__ == "__main__":
     print(json.dumps(result, indent=4))
 
     print("\nLive prediction completed successfully!")
-    
