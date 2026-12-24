@@ -205,7 +205,7 @@ function FloodPrediction({ onBack }) {
         )}
 
         <FloodPushNotifications />
-        <FloodNotificationHistory refreshCount={refreshCount} />
+        <FloodNotificationHistory />
 
         <footer className="text-center text-xs text-kwift-grey mt-10 pb-4">© 2026 KWIFT</footer>
       </main>
