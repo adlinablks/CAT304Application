@@ -11,15 +11,15 @@ const WORKFLOW_STAGES = [
 ];
 
 const STATUS_COLORS = {
-  "Pending Review": "bg-yellow-100 text-yellow-800",
-  Verified: "bg-blue-100 text-blue-700",
-  Assigned: "bg-purple-100 text-purple-700",
-  "In Progress": "bg-orange-100 text-orange-700",
-  Resolved: "bg-green-100 text-green-700",
-  Rejected: "bg-red-100 text-red-700",
+  "Pending Review": "bg-amber-100 text-amber-800",
+  Verified: "bg-purple-100 text-purple-800",
+  Assigned: "bg-blue-100 text-blue-800",
+  "In Progress": "bg-orange-100 text-orange-800",
+  Resolved: "bg-green-100 text-green-800",
+  Rejected: "bg-red-100 text-red-800",
 };
 
-function ReportTracking({ reportId }) {
+function ReportTracking({ reportId, reportStatus }) {
   const [tracking, setTracking] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -81,18 +81,29 @@ function ReportTracking({ reportId }) {
 
   const isRejected = tracking?.status === "Rejected";
 
+const isResolved = tracking?.status === "Resolved";
+
+const isClosedReport =
+  (tracking?.status || reportStatus) === "Resolved" ||
+  (tracking?.status || reportStatus) === "Rejected";
+
   return (
     <div className="mt-5 border-t border-kwift-border pt-4">
 
       <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        className="w-full bg-kwift-black text-white rounded-lg py-3 font-semibold hover:opacity-90"
-      >
-        {expanded
-          ? "Hide Report Progress ↑"
-          : "Track Report Progress →"}
-      </button>
+  type="button"
+  onClick={() => setExpanded(!expanded)}
+  aria-expanded={expanded}
+  className="w-full bg-kwift-black text-white rounded-lg py-3 font-semibold hover:opacity-90"
+>
+  {expanded
+    ? isClosedReport
+      ? "Hide Report History ↑"
+      : "Hide Report Progress ↑"
+    : isClosedReport
+      ? "View Report History →"
+      : "Track Report Progress →"}
+</button>
 
       {expanded && (
         <div className="mt-4">
@@ -168,8 +179,14 @@ function ReportTracking({ reportId }) {
 
                     {WORKFLOW_STAGES.map((stage, index) => {
 
-                      const completed = index < currentStage;
-                      const current = index === currentStage;
+                      const completed =
+  isResolved || index < currentStage;
+
+const current =
+  !isResolved && index === currentStage;
+
+const finalCompleted =
+  isResolved && stage === "Resolved";
 
                       return (
                         <div
@@ -190,15 +207,22 @@ function ReportTracking({ reportId }) {
                           </div>
 
                           <span
-                            className={`text-sm ${
-                              current
-                                ? "font-bold"
-                                : "text-kwift-grey"
-                            }`}
-                          >
-                            {stage}
-                            {current && " — Current"}
-                          </span>
+  className={`text-sm ${
+    finalCompleted
+      ? "font-bold text-green-700"
+      : current
+      ? "font-bold text-kwift-black"
+      : completed
+      ? "text-green-700"
+      : "text-kwift-grey"
+  }`}
+>
+  {stage}
+
+  {current && " — Current"}
+
+  {finalCompleted && " — Completed"}
+</span>
 
                         </div>
                       );
@@ -207,6 +231,23 @@ function ReportTracking({ reportId }) {
                   </div>
                 </div>
               )}
+
+{/* Successful Resolution */}
+{isResolved && (
+  <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+
+    <h4 className="font-bold text-green-800">
+      ✓ Report Successfully Resolved
+    </h4>
+
+    {tracking.resolved_at && (
+      <p className="text-xs text-green-700 mt-2">
+        Completed on: {formatDate(tracking.resolved_at)}
+      </p>
+    )}
+
+  </div>
+)}
 
               {/* Rejection Reason */}
               {isRejected && (
@@ -225,7 +266,7 @@ function ReportTracking({ reportId }) {
               )}
 
               {/* Maintenance Notes */}
-              {tracking.repair_notes && (
+              {!isResolved && !isRejected && tracking.repair_notes && (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-4">
 
                   <h4 className="font-bold text-green-800 mb-2">
@@ -246,15 +287,29 @@ function ReportTracking({ reportId }) {
                   Report History
                 </h4>
 
-                <div className="border-l-2 border-kwift-yellow ml-2 pl-5 space-y-5">
+                <div
+
+  className={`border-l-2 ml-2 pl-5 space-y-5 ${
+    isResolved
+      ? "border-green-500"
+      : isRejected
+      ? "border-red-400"
+      : "border-kwift-yellow"
+  }`}
+>
 
                   {!(tracking.updates || []).some(
                     update => update.action === "Submitted"
                   ) && (
                     <div className="relative">
 
-                      <span className="absolute -left-[27px] top-1 w-3 h-3 bg-kwift-yellow rounded-full" />
-
+                      <span
+  className={`absolute -left-[27px] top-1 w-3 h-3 rounded-full ${
+    isResolved
+      ? "bg-green-500"
+      : "bg-kwift-yellow"
+  }`}
+/>
                       <p className="font-semibold text-sm">
                         Report Submitted
                       </p>
@@ -269,7 +324,17 @@ function ReportTracking({ reportId }) {
                   {(tracking.updates || []).map((update) => (
                     <div key={update.id} className="relative">
 
-                      <span className="absolute -left-[27px] top-1 w-3 h-3 bg-kwift-yellow rounded-full" />
+                      <span
+  className={`absolute -left-[27px] top-1 w-3 h-3 rounded-full ${
+    update.new_status === "Resolved"
+      ? "bg-green-600"
+      : update.new_status === "Rejected"
+      ? "bg-red-600"
+      : isResolved
+      ? "bg-green-500"
+      : "bg-kwift-yellow"
+  }`}
+/>
 
                       <p className="font-semibold text-sm">
                         {update.action}

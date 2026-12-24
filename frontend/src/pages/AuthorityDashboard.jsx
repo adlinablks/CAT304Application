@@ -127,18 +127,45 @@ function AuthorityDashboard({ user, onLogout }) {
     );
   });
 
+  // Separate active reports from resolved report history
+const activeReportList = filteredReports.filter(
+  (report) =>
+    report.status === "Assigned" ||
+    report.status === "In Progress"
+);
+
+const resolvedReportList = filteredReports.filter(
+  (report) => report.status === "Resolved"
+);
+
+const reportSections = [
+  {
+    title: "Active Reports",
+    reports: activeReportList,
+    colour: "text-amber-700",
+    badgeColour: "bg-amber-100 text-amber-800",
+    emptyMessage: "No active reports found.",
+  },
+  {
+    title: "Resolved Reports History",
+    reports: resolvedReportList,
+    colour: "text-green-700",
+    badgeColour: "bg-green-100 text-green-800",
+    emptyMessage: "No resolved reports found.",
+  },
+];
+
   if (selectedReportId) {
-    return (
-      <AuthorityReportDetails
-        reportId={selectedReportId}
-        onBack={() => {
-          setSelectedReportId(null);
-          loadDashboard();
-        }}
-        onLogout={onLogout}
-      />
-    );
-  }
+  return (
+    <AuthorityReportDetails
+      reportId={selectedReportId}
+      onBack={() => {
+        setSelectedReportId(null);
+        loadDashboard();
+      }}
+    />
+  );
+}
 
   return (
     <div className="min-h-screen bg-kwift-cream">
@@ -270,23 +297,55 @@ function AuthorityDashboard({ user, onLogout }) {
           </div>
         )}
 
-        {!loading && !error && filteredReports.length === 0 && (
-          <div className="bg-white border border-kwift-border rounded-xl p-10 text-center">
-            <p className="text-lg font-semibold">
-              No reports found
-            </p>
-
-            <p className="text-sm text-kwift-grey mt-2">
-              Assigned reports will appear here.
-            </p>
-          </div>
-        )}
 
         {/* Report Cards */}
-        {!loading && !error && (
+{!loading && !error && (
+  <div className="space-y-10">
+
+    {reportSections.map((section) => (
+
+      <section key={section.title}>
+
+        {/* Section Heading */}
+        <div className="border-b border-kwift-border pb-4 mb-5">
+
+          <div className="flex items-center gap-3 flex-wrap">
+
+            <h3 className={`text-xl font-bold ${section.colour}`}>
+              {section.title}
+            </h3>
+
+            <span
+              className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                section.badgeColour
+              }`}
+            >
+              {section.reports.length}{" "}
+              {section.reports.length === 1
+                ? "report"
+                : "reports"}
+            </span>
+
+          </div>
+
+        </div>
+
+        {/* Empty Section */}
+        {section.reports.length === 0 ? (
+
+          <div className="bg-white border border-kwift-border rounded-xl p-6 text-center">
+
+            <p className="text-sm text-kwift-grey">
+              {section.emptyMessage}
+            </p>
+
+          </div>
+
+        ) : (
+
           <div className="grid lg:grid-cols-2 gap-5">
 
-            {filteredReports.map((report) => (
+            {section.reports.map((report) => (
               <div
                 key={report.id}
                 className="bg-white border border-kwift-border rounded-2xl p-6"
@@ -354,17 +413,30 @@ function AuthorityDashboard({ user, onLogout }) {
                 </div>
 
                 <button
-                  onClick={() => setSelectedReportId(report.id)}
-                  className="mt-5 w-full bg-kwift-yellow text-black font-semibold rounded-lg py-3 hover:brightness-95"
-                >
-                  View Report Details →
-                </button>
+  onClick={() => setSelectedReportId(report.id)}
+  className="mt-5 w-full bg-kwift-yellow text-black font-semibold rounded-lg py-3 hover:brightness-95"
+>
+  {report.status === "Resolved"
+    ? "View Report History →"
+    : "View Report Details →"}
+</button>
 
-              </div>
+                            </div>
+
             ))}
 
           </div>
+
         )}
+
+      </section>
+
+    ))}
+
+  </div>
+
+)}
+
       </main>
     </div>
   );

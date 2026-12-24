@@ -14,7 +14,6 @@ const STATUS_COLORS = {
 function AuthorityReportDetails({
   reportId,
   onBack,
-  onLogout,
 }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -65,13 +64,10 @@ function AuthorityReportDetails({
     setError("");
     setMessage("");
 
-    if (
-      (action === "progress" || action === "resolve") &&
-      !notes.trim()
-    ) {
-      setError("Please enter maintenance notes.");
-      return;
-    }
+    if (action === "progress" && !notes.trim()) {
+  setError("Please enter maintenance notes.");
+  return;
+}
 
     const confirmations = {
       acknowledge: "Acknowledge this report?",
@@ -98,8 +94,8 @@ function AuthorityReportDetails({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            notes: notes.trim(),
-          }),
+  notes: action === "progress" ? notes.trim() : "",
+}),
         }
       );
 
@@ -158,25 +154,17 @@ function AuthorityReportDetails({
           </div>
 
           <button
-            onClick={onLogout}
-            disabled={processing}
-            className="bg-kwift-yellow text-black px-5 py-2 rounded-lg font-semibold"
-          >
-            Logout
-          </button>
+  onClick={onBack}
+  disabled={processing}
+  className="bg-kwift-yellow text-kwift-black font-semibold px-5 py-3 rounded-lg hover:brightness-95 disabled:opacity-50"
+>
+  Back to Assigned Reports
+</button>
 
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto p-6">
-
-        <button
-          onClick={onBack}
-          disabled={processing}
-          className="mb-5 font-semibold text-kwift-black"
-        >
-          ← Back to Assigned Reports
-        </button>
 
         {message && (
           <div className="bg-green-100 text-green-800 rounded-xl p-4 mb-5">
@@ -518,7 +506,7 @@ function AuthorityReportDetails({
                       maxLength={2000}
                       rows={6}
                       disabled={processing}
-                      placeholder="Describe the maintenance progress or completed repairs..."
+                      placeholder="Describe the current maintenance progress..."
                       className="w-full border border-kwift-border rounded-lg p-3 mt-2 text-sm"
                     />
 
@@ -535,17 +523,14 @@ function AuthorityReportDetails({
                     </button>
 
                     <button
-                      onClick={() => performAction("resolve")}
-                      disabled={processing || !notes.trim()}
-                      className="w-full mt-3 bg-green-600 text-white py-3 rounded-lg font-semibold disabled:opacity-50"
-                    >
-                      Mark as Resolved
-                    </button>
+  onClick={() => performAction("resolve")}
+  disabled={processing}
+  className="w-full mt-3 bg-green-600 text-white py-3 rounded-lg font-semibold disabled:opacity-50"
+>
+  Mark as Resolved
+</button>
 
-                    <p className="text-xs text-kwift-grey mt-3">
-                      Resolution requires notes describing
-                      the completed maintenance work.
-                    </p>
+                    
                   </>
                 )}
 
@@ -572,22 +557,24 @@ function AuthorityReportDetails({
               </section>
 
               {/* Latest Repair Notes */}
-              <section className="bg-white border border-kwift-border rounded-2xl p-6">
+{report.status !== "Resolved" && (
+  <section className="bg-white border border-kwift-border rounded-2xl p-6">
 
-                <h3 className="text-lg font-bold mb-4">
-                  Latest Maintenance Update
-                </h3>
+    <h3 className="text-lg font-bold mb-4">
+      Latest Maintenance Update
+    </h3>
 
-                <p className="text-sm text-kwift-grey whitespace-pre-wrap break-words">
-                  {report.repair_notes ||
-                    "No maintenance updates provided yet."}
-                </p>
+    <p className="text-sm text-kwift-grey whitespace-pre-wrap break-words">
+      {report.repair_notes ||
+        "No maintenance updates provided yet."}
+    </p>
 
-                <p className="text-xs text-kwift-grey mt-4">
-                  Last updated: {formatDate(report.updated_at)}
-                </p>
+    <p className="text-xs text-kwift-grey mt-4">
+      Last updated: {formatDate(report.updated_at)}
+    </p>
 
-              </section>
+  </section>
+)}
 
             </div>
 
