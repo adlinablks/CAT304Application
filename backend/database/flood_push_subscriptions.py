@@ -30,19 +30,6 @@ ALLOWED_PUSH_HOSTS = {
 # Retrieve the server's public VAPID key
 def get_vapid_public_key():
 
-    # Temporary diagnostic logging for Render
-    print(
-        "VAPID DIAGNOSTIC:",
-        {
-            "environment_variable_set": bool(
-                os.getenv("VAPID_PUBLIC_KEY_PATH")
-            ),
-            "resolved_path": str(PUBLIC_KEY_FILE),
-            "file_exists": PUBLIC_KEY_FILE.is_file()
-        },
-        flush=True
-    )
-
     if not PUBLIC_KEY_FILE.is_file():
         raise FileNotFoundError("VAPID public key not found")
 
