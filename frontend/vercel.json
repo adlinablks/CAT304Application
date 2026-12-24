@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://cat304application.onrender.com/api/:path*"
+    }
+  ]
+}
