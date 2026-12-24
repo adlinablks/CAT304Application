@@ -147,17 +147,30 @@ def live_flood_prediction():
 
     except (URLError, TimeoutError):
 
+        # Log the actual weather retrieval error
+        current_app.logger.exception(
+            "Live flood prediction failed while retrieving weather data"
+        )
+
         return jsonify({
             "error": "Unable to retrieve weather data. Please try again."
         }), 503
 
     except (ValueError, KeyError):
 
+        current_app.logger.exception(
+            "Live flood prediction received incomplete or invalid weather data"
+        )
+
         return jsonify({
             "error": "Weather data is incomplete or invalid"
         }), 502
 
     except Exception:
+
+        current_app.logger.exception(
+            "Live flood prediction failed"
+        )
 
         return jsonify({
             "error": "Unable to generate flood risk prediction"
@@ -568,6 +581,11 @@ def generate_flood_notification():
         }), 201 if created else 200
 
     except (URLError, TimeoutError):
+
+        # Log the actual weather retrieval error
+        current_app.logger.exception(
+            "Flood notification generation failed while retrieving weather data"
+        )
 
         return jsonify({
             "error": "Unable to retrieve weather data"
