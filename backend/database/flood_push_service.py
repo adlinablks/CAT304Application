@@ -13,7 +13,13 @@ from database.flood_push_subscriptions import (
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
-PRIVATE_KEY_FILE = PROJECT_DIR / ".env.vapid-private.pem"
+# Use the local key by default, or a path configured on Render
+PRIVATE_KEY_FILE = Path(
+    os.getenv(
+        "VAPID_PRIVATE_KEY_PATH",
+        str(PROJECT_DIR / ".env.vapid-private.pem")
+    )
+)
 
 
 # Prevent redirects to unapproved destinations

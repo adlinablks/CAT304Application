@@ -1,3 +1,4 @@
+import API_BASE_URL from "../config/api.js";
 import { useEffect, useState } from "react";
 
 import PhotoPreview from "./PhotoPreview";
@@ -5,7 +6,7 @@ import VideoPreview from "./VideoPreview";
 import AudioPreview from "./AudioPreview";
 
 const API_URL =
-  "http://localhost:5000/api/admin/infrastructure";
+  `${API_BASE_URL}/api/admin/infrastructure`;
 
 const CATEGORIES = [
   "Landslide",

@@ -1,7 +1,8 @@
+import API_BASE_URL from "../config/api.js";
 
 import { useState } from "react";
 
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = `${API_BASE_URL}/api/auth`;
 
 function Login({ onRegisterClick, onLoginSuccess }) {
   const [email, setEmail] = useState("");

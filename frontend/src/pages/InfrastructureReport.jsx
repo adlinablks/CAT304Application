@@ -1,8 +1,9 @@
+import API_BASE_URL from "../config/api.js";
 import { useState, useEffect } from "react";
 import SubmitReport from "./SubmitReport";
 import MyReports from "./MyReports";
 
-const API_URL = "http://localhost:5000/api/infrastructure";
+const API_URL = `${API_BASE_URL}/api/infrastructure`;
 
 function InfrastructureReport({ user, onBack, onLogout }) {
 

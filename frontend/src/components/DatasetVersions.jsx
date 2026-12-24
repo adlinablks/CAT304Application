@@ -1,6 +1,7 @@
+import API_BASE_URL from "../config/api.js";
 import { useState, useEffect } from "react";
 
-const API_BASE = "http://localhost:5000/api/flood";
+const API_BASE = `${API_BASE_URL}/api/flood`;
 const API_URL = `${API_BASE}/datasets`;
 
 function DatasetVersions({ activeVersion, onActivated, statusLoading }) {

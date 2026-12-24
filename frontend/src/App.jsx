@@ -1,3 +1,4 @@
+import API_BASE_URL from "./config/api.js";
 
 import { useState, useEffect } from "react";
 
@@ -15,7 +16,7 @@ import AuthorityDashboard from "./pages/AuthorityDashboard";
 import AuthoritiesLocator from "./pages/AuthoritiesLocator";
 import AdminLocations from "./pages/AdminLocations";
 
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = `${API_BASE_URL}/api/auth`;
 
 function App() {
   const [currentPage, setCurrentPage] = useState("login");

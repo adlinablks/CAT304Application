@@ -1,5 +1,6 @@
+import API_BASE_URL from "../config/api.js";
 
-const API_URL = "http://localhost:5000/api/authorities";
+const API_URL = `${API_BASE_URL}/api/authorities`;
 
 async function apiRequest(endpoint, method = "GET", data) {
   const options = {

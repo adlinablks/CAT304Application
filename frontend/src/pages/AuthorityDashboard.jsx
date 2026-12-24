@@ -1,7 +1,8 @@
+import API_BASE_URL from "../config/api.js";
 import { useEffect, useState } from "react";
 import AuthorityReportDetails from "./AuthorityReportDetails";
 
-const API_URL = "http://localhost:5000/api/authority/infrastructure";
+const API_URL = `${API_BASE_URL}/api/authority/infrastructure`;
 
 const STATUS_COLORS = {
   "Pending Review": "bg-amber-100 text-amber-800",

@@ -1,6 +1,7 @@
+import API_BASE_URL from "../config/api.js";
 import { useState, useEffect } from "react";
 
-const API_URL = "http://localhost:5000/api/flood/push";
+const API_URL = `${API_BASE_URL}/api/flood/push`;
 
 async function apiRequest(path, body) {
   const options = { credentials: "include" };

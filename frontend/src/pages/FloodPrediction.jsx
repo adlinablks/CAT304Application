@@ -1,9 +1,10 @@
+import API_BASE_URL from "../config/api.js";
 import { useState, useEffect } from "react";
 import FloodAlert from "../components/FloodAlert";
 import FloodPushNotifications from "../components/FloodPushNotifications";
 import FloodNotificationHistory from "../components/FloodNotificationHistory";
 
-const API_URL = "http://localhost:5000/api/flood/live";
+const API_URL = `${API_BASE_URL}/api/flood/live`;
 
 function formatDate(date, short = false) {
   return new Date(date + "T00:00:00").toLocaleDateString("en-GB", {

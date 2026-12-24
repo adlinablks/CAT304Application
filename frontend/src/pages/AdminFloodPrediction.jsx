@@ -1,8 +1,9 @@
+import API_BASE_URL from "../config/api.js";
 import DatasetVersions from "../components/DatasetVersions";
 import DatasetUpload from "../components/DatasetUpload";
 import { useState, useEffect } from "react";
 
-const API_URL = "http://localhost:5000/api/flood/model-status";
+const API_URL = `${API_BASE_URL}/api/flood/model-status`;
 
 // Reusable information card
 function StatCard({ label, value }) {

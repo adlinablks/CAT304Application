@@ -16,3 +16,4 @@ joblib==1.6.0
 pywebpush==2.5.0
 cryptography==51.0.1
 requests==2.34.2
+gunicorn==23.0.0

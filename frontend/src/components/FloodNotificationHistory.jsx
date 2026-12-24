@@ -1,6 +1,7 @@
+import API_BASE_URL from "../config/api.js";
 import { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:5000/api/flood/notifications";
+const API_URL = `${API_BASE_URL}/api/flood/notifications`;
 
 async function requestNotification(path = "", options = {}) {
   const response = await fetch(`${API_URL}${path}`, {

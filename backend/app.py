@@ -31,17 +31,32 @@ from routes.infrastructure_authority_routes import infrastructure_authority_bp
 
 app = Flask(__name__)
 
-app.config["SECRET_KEY"] = os.environ.get(
-    "KWIFT_SECRET_KEY",
-    "kwift-development-secret-change-before-deployment"
-)
+app.config["SECRET_KEY"] = os.environ.get("KWIFT_SECRET_KEY")
+
+if not app.config["SECRET_KEY"]:
+    raise ValueError("KWIFT_SECRET_KEY is missing from environment variables.")
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+is_production = os.getenv("FLASK_ENV") == "production"
+
+app.config["SESSION_COOKIE_SAMESITE"] = (
+    "None" if is_production else "Lax"
+)
+
+app.config["SESSION_COOKIE_SECURE"] = is_production
+
+frontend_origins = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:5173"
+)
 
 CORS(
     app,
-    origins=["http://localhost:5173"],
+    origins=[
+        "http://localhost:5173",
+        frontend_origins
+    ],
     supports_credentials=True
 )
 
