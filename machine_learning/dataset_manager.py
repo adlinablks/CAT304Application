@@ -9,6 +9,11 @@ from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 
 from machine_learning.dataset_validator import validate_dataset
+from machine_learning.dataset_storage import (
+    upload_candidate_file,
+    download_candidate_file,
+    list_candidate_version_ids
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,11 +39,10 @@ def calculate_checksum(file_path):
 # Save a validated candidate dataset
 def save_candidate_dataset(
     file_path,
-    storage_dir=CANDIDATE_DIR
+    storage_dir=None
 ):
 
     file_path = Path(file_path)
-    storage_dir = Path(storage_dir)
 
     if file_path.suffix.lower() != ".csv":
         return {
@@ -46,58 +50,104 @@ def save_candidate_dataset(
             "errors": ["Only CSV files are accepted"]
         }
 
-    storage_dir.mkdir(parents=True, exist_ok=True)
-
     # Generate unique dataset version
     version_id = "DS-" + uuid.uuid4().hex
 
-    version_dir = storage_dir / version_id
+    # Use local storage when a storage directory is provided.
+    # This preserves compatibility with automated tests.
+    if storage_dir is not None:
 
-    # Prepare files temporarily before permanent storage
-    with TemporaryDirectory(dir=storage_dir) as temp_dir:
+        storage_dir = Path(storage_dir)
+        storage_dir.mkdir(parents=True, exist_ok=True)
 
-        staging_dir = Path(temp_dir) / version_id
+        version_dir = storage_dir / version_id
 
-        staging_dir.mkdir()
+        with TemporaryDirectory(dir=storage_dir) as temp_dir:
 
-        dataset_path = staging_dir / "dataset.csv"
+            staging_dir = Path(temp_dir) / version_id
+            staging_dir.mkdir()
 
-        # Copy dataset without modifying the original
-        shutil.copyfile(file_path, dataset_path)
+            dataset_path = staging_dir / "dataset.csv"
 
-        # Validate the copied dataset
-        validation = validate_dataset(dataset_path)
+            shutil.copyfile(file_path, dataset_path)
 
-        validation["filename"] = file_path.name
+            validation = validate_dataset(dataset_path)
+            validation["filename"] = file_path.name
 
-        if not validation["valid"]:
-            return {
-                "saved": False,
+            if not validation["valid"]:
+                return {
+                    "saved": False,
+                    "validation": validation
+                }
+
+            metadata = {
+                "version_id": version_id,
+                "original_filename": file_path.name,
+                "uploaded_at": datetime.now(
+                    timezone.utc
+                ).isoformat(),
+                "status": "Candidate",
+                "file_size_bytes": dataset_path.stat().st_size,
+                "sha256": calculate_checksum(dataset_path),
                 "validation": validation
             }
 
-        # Prepare dataset metadata
-        metadata = {
-            "version_id": version_id,
-            "original_filename": file_path.name,
-            "uploaded_at": datetime.now(
-                timezone.utc
-            ).isoformat(),
-            "status": "Candidate",
-            "file_size_bytes": dataset_path.stat().st_size,
-            "sha256": calculate_checksum(dataset_path),
-            "validation": validation
-        }
+            metadata_path = staging_dir / "metadata.json"
 
-        # Save metadata
-        metadata_path = staging_dir / "metadata.json"
+            with open(metadata_path, "w", encoding="utf-8") as file:
+                json.dump(metadata, file, indent=4)
 
-        with open(metadata_path, "w", encoding="utf-8") as file:
+            staging_dir.rename(version_dir)
 
-            json.dump(metadata, file, indent=4)
+    # Use Supabase Storage in production
+    else:
 
-        # Move the completed version into candidate storage
-        staging_dir.rename(version_dir)
+        with TemporaryDirectory() as temp_dir:
+
+            staging_dir = Path(temp_dir)
+
+            dataset_path = staging_dir / "dataset.csv"
+
+            shutil.copyfile(file_path, dataset_path)
+
+            validation = validate_dataset(dataset_path)
+            validation["filename"] = file_path.name
+
+            if not validation["valid"]:
+                return {
+                    "saved": False,
+                    "validation": validation
+                }
+
+            metadata = {
+                "version_id": version_id,
+                "original_filename": file_path.name,
+                "uploaded_at": datetime.now(
+                    timezone.utc
+                ).isoformat(),
+                "status": "Candidate",
+                "file_size_bytes": dataset_path.stat().st_size,
+                "sha256": calculate_checksum(dataset_path),
+                "validation": validation
+            }
+
+            metadata_path = staging_dir / "metadata.json"
+
+            with open(metadata_path, "w", encoding="utf-8") as file:
+                json.dump(metadata, file, indent=4)
+
+            # Upload dataset and metadata to Supabase
+            upload_candidate_file(
+                dataset_path,
+                version_id,
+                "dataset.csv"
+            )
+
+            upload_candidate_file(
+                metadata_path,
+                version_id,
+                "metadata.json"
+            )
 
     return {
         "saved": True,
@@ -105,38 +155,71 @@ def save_candidate_dataset(
         "metadata": metadata
     }
 
+
 # Retrieve all saved candidate dataset versions
-def list_candidate_datasets(storage_dir=CANDIDATE_DIR):
-
-    storage_dir = Path(storage_dir)
-
-    if not storage_dir.exists():
-        return []
+def list_candidate_datasets(storage_dir=None):
 
     datasets = []
 
-    for version_dir in storage_dir.iterdir():
+    # Local storage mode for automated tests
+    if storage_dir is not None:
 
-        if not version_dir.is_dir():
-            continue
+        storage_dir = Path(storage_dir)
 
-        if not version_dir.name.startswith("DS-"):
-            continue
+        if not storage_dir.exists():
+            return []
 
-        metadata_path = version_dir / "metadata.json"
-        dataset_path = version_dir / "dataset.csv"
+        for version_dir in storage_dir.iterdir():
 
-        if not metadata_path.exists():
-            continue
+            if not version_dir.is_dir():
+                continue
 
-        if not dataset_path.exists():
-            continue
+            if not version_dir.name.startswith("DS-"):
+                continue
 
-        with open(metadata_path, "r", encoding="utf-8") as file:
+            metadata_path = version_dir / "metadata.json"
+            dataset_path = version_dir / "dataset.csv"
 
-            metadata = json.load(file)
+            if not metadata_path.exists():
+                continue
 
-        datasets.append(metadata)
+            if not dataset_path.exists():
+                continue
+
+            with open(metadata_path, "r", encoding="utf-8") as file:
+                metadata = json.load(file)
+
+            datasets.append(metadata)
+
+    # Supabase Storage mode for production
+    else:
+
+        version_ids = list_candidate_version_ids()
+
+        with TemporaryDirectory() as temp_dir:
+
+            for version_id in version_ids:
+
+                metadata_path = Path(temp_dir) / version_id / "metadata.json"
+                dataset_path = Path(temp_dir) / version_id / "dataset.csv"
+
+                # Download metadata and dataset
+                download_candidate_file(
+                    version_id,
+                    "metadata.json",
+                    metadata_path
+                )
+
+                download_candidate_file(
+                    version_id,
+                    "dataset.csv",
+                    dataset_path
+                )
+
+                with open(metadata_path, "r", encoding="utf-8") as file:
+                    metadata = json.load(file)
+
+                datasets.append(metadata)
 
     # Display newest uploads first
     datasets.sort(
@@ -145,6 +228,7 @@ def list_candidate_datasets(storage_dir=CANDIDATE_DIR):
     )
 
     return datasets
+
 
 # Test candidate dataset management
 if __name__ == "__main__":
@@ -179,7 +263,7 @@ if __name__ == "__main__":
 
         print("\nCandidate dataset storage: PASSED")
 
-                # Test retrieving saved dataset versions
+        # Test retrieving saved dataset versions
         saved_datasets = list_candidate_datasets(
             storage_dir=test_dir
         )

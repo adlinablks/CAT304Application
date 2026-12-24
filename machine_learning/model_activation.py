@@ -4,12 +4,17 @@ import json
 import shutil
 import joblib
 import sklearn
+import logging
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from machine_learning.dataset_manager import calculate_checksum
 from machine_learning.retrain_candidate import FEATURES
+from machine_learning.dataset_storage import (
+    download_candidate_file,
+    upload_candidate_file
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -24,6 +29,11 @@ ACTIVE_MODEL = RUNTIME_DIR / "active_model.joblib"
 
 BACKUP_MODEL = RUNTIME_DIR / "previous_model.joblib"
 
+# Supabase permanent model storage
+MODEL_STORAGE_DIR = "system"
+
+logger = logging.getLogger(__name__)
+
 
 # Retrieve the currently active model location
 def get_active_model_path():
@@ -31,6 +41,47 @@ def get_active_model_path():
     if ACTIVE_MODEL.exists():
         return ACTIVE_MODEL
 
+    # Restore the active model from Supabase
+    # when the local runtime file is missing.
+    if CANDIDATE_DIR == BASE_DIR / "data" / "candidates":
+
+        try:
+
+            RUNTIME_DIR.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+
+            with TemporaryDirectory(
+                dir=RUNTIME_DIR
+            ) as temp_dir:
+
+                restored_model = (
+                    Path(temp_dir) / "active_model.joblib"
+                )
+
+                download_candidate_file(
+                    MODEL_STORAGE_DIR,
+                    "active_model.joblib",
+                    restored_model
+                )
+
+                restored_model.replace(ACTIVE_MODEL)
+
+            logger.info(
+                "Active flood model restored from Supabase"
+            )
+
+            return ACTIVE_MODEL
+
+        except Exception as error:
+
+            logger.warning(
+                "Could not restore active model from Supabase: %s",
+                error
+            )
+
+    # Use the original model as fallback
     return ORIGINAL_MODEL
 
 
@@ -42,39 +93,92 @@ def activate_candidate(version_id):
     ):
         raise ValueError("Invalid dataset version ID")
 
-    version_dir = CANDIDATE_DIR / version_id
+    local_version_dir = CANDIDATE_DIR / version_id
 
-    candidate_model = version_dir / "candidate_model.joblib"
-    dataset_path = version_dir / "dataset.csv"
-    metadata_path = version_dir / "metadata.json"
+    local_candidate_model = (
+        local_version_dir / "candidate_model.joblib"
+    )
 
-    if not all(
-        path.is_file()
-        for path in [candidate_model, dataset_path, metadata_path]
-    ):
-        raise FileNotFoundError(
-            "Trained candidate model or dataset not found"
+    local_dataset = local_version_dir / "dataset.csv"
+
+    local_metadata = local_version_dir / "metadata.json"
+
+    # Use local storage when running automated tests.
+    # Use Supabase when running the deployed application.
+    local_storage = (
+        CANDIDATE_DIR != BASE_DIR / "data" / "candidates"
+        or all(
+            path.is_file()
+            for path in [
+                local_candidate_model,
+                local_dataset,
+                local_metadata
+            ]
         )
-
-    # Verify dataset integrity
-    with open(metadata_path, encoding="utf-8") as file:
-        metadata = json.load(file)
-
-    checksum = calculate_checksum(dataset_path)
-
-    if checksum != metadata["sha256"]:
-        raise ValueError("Dataset contents have changed")
+    )
 
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 
     with TemporaryDirectory(dir=RUNTIME_DIR) as temp_dir:
 
-        temporary_model = Path(temp_dir) / "active_model.joblib"
-        temporary_backup = Path(temp_dir) / "previous_model.joblib"
+        temp_dir = Path(temp_dir)
+
+        # Use local files for tests when available.
+        # Otherwise, retrieve candidate files from Supabase.
+        if local_storage:
+
+            candidate_model = local_candidate_model
+            dataset_path = local_dataset
+            metadata_path = local_metadata
+
+        else:
+
+            candidate_dir = temp_dir / version_id
+            candidate_dir.mkdir(parents=True, exist_ok=True)
+
+            candidate_model = (
+                candidate_dir / "candidate_model.joblib"
+            )
+
+            dataset_path = candidate_dir / "dataset.csv"
+
+            metadata_path = candidate_dir / "metadata.json"
+
+            download_candidate_file(
+                version_id,
+                "candidate_model.joblib",
+                candidate_model
+            )
+
+            download_candidate_file(
+                version_id,
+                "dataset.csv",
+                dataset_path
+            )
+
+            download_candidate_file(
+                version_id,
+                "metadata.json",
+                metadata_path
+            )
+
+        # Verify dataset integrity
+        with open(metadata_path, encoding="utf-8") as file:
+            metadata = json.load(file)
+
+        checksum = calculate_checksum(dataset_path)
+
+        if checksum != metadata["sha256"]:
+            raise ValueError("Dataset contents have changed")
+
+        # Prepare temporary model files
+        temporary_model = temp_dir / "active_model.joblib"
+
+        temporary_backup = temp_dir / "previous_model.joblib"
 
         shutil.copy2(candidate_model, temporary_model)
 
-        # Load locally generated candidate model
+        # Load candidate model
         package = joblib.load(temporary_model)
 
         # Verify candidate model compatibility
@@ -107,6 +211,25 @@ def activate_candidate(version_id):
 
         shutil.copy2(current_model, temporary_backup)
 
+        # Persist models in Supabase in production.
+        # Automated tests use temporary local storage.
+        if CANDIDATE_DIR == BASE_DIR / "data" / "candidates":
+
+            # Upload previous model backup first
+            upload_candidate_file(
+                temporary_backup,
+                MODEL_STORAGE_DIR,
+                "previous_model.joblib"
+            )
+
+            # Upload newly activated model
+            upload_candidate_file(
+                temporary_model,
+                MODEL_STORAGE_DIR,
+                "active_model.joblib"
+            )
+
+        # Update local runtime backup
         temporary_backup.replace(BACKUP_MODEL)
 
         # Activate candidate using atomic file replacement
@@ -120,4 +243,3 @@ def activate_candidate(version_id):
         "model_name": package["model_name"],
         "metrics": package["metrics"]
     }
-
