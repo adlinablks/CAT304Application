@@ -69,22 +69,6 @@ function AdminInfrastructureReports({
     loadReports();
   }, []);
 
-  // Report statistics
-  const totalReports = reports.length;
-
-  const pendingReports = reports.filter(
-    (report) => report.status === "Pending Review"
-  ).length;
-
-  const activeReports = reports.filter(
-    (report) =>
-      ["Assigned", "In Progress"].includes(report.status)
-  ).length;
-
-  const resolvedReports = reports.filter(
-    (report) => report.status === "Resolved"
-  ).length;
-
   // Search and filter reports
   const filteredReports = reports.filter((report) => {
 
@@ -229,59 +213,6 @@ function AdminInfrastructureReports({
           </button>
 
         </div>
-
-        {/* Report Statistics */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-
-          <div className="bg-white border border-kwift-border rounded-xl p-5">
-
-            <p className="text-sm text-kwift-grey">
-              Total Reports
-            </p>
-
-            <p className="text-3xl font-bold mt-2">
-              {totalReports}
-            </p>
-
-          </div>
-
-          <div className="bg-white border border-kwift-border rounded-xl p-5">
-
-            <p className="text-sm text-kwift-grey">
-              Pending Review
-            </p>
-
-            <p className="text-3xl font-bold text-amber-600 mt-2">
-              {pendingReports}
-            </p>
-
-          </div>
-
-          <div className="bg-white border border-kwift-border rounded-xl p-5">
-
-            <p className="text-sm text-kwift-grey">
-              Active Reports
-            </p>
-
-            <p className="text-3xl font-bold text-blue-700 mt-2">
-              {activeReports}
-            </p>
-
-          </div>
-
-          <div className="bg-white border border-kwift-border rounded-xl p-5">
-
-            <p className="text-sm text-kwift-grey">
-              Resolved Reports
-            </p>
-
-            <p className="text-3xl font-bold text-green-700 mt-2">
-              {resolvedReports}
-            </p>
-
-          </div>
-
-        </section>
 
         {/* Search and Filter */}
         <section className="bg-white border border-kwift-border rounded-xl p-5 mb-6">

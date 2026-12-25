@@ -1,3 +1,4 @@
+
 import API_BASE_URL from "../config/api.js";
 
 import { useEffect, useState } from "react";
@@ -1032,7 +1033,7 @@ function AdminActivities({ onBack }) {
       {/* Registration Details Popup */}
       {selectedRegistration && (
         <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]"
           onClick={() => setSelectedRegistration(null)}
         >
           <div
