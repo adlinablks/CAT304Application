@@ -1,3 +1,4 @@
+
 import sys
 import os
 from pathlib import Path
@@ -51,10 +52,12 @@ frontend_origins = os.getenv(
     "http://localhost:5173"
 )
 
+# Configure CORS
 CORS(
     app,
     origins=[
         "http://localhost:5173",
+        "http://localhost:4173",  # Added for Vite preview
         frontend_origins
     ],
     supports_credentials=True
