@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from "react";
 
 import {
@@ -14,7 +15,9 @@ import "leaflet/dist/leaflet.css";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-const PHOTON_URL = "https://photon.komoot.io";
+import API_BASE_URL from "../config/api.js";
+
+const API_URL = `${API_BASE_URL}/api/infrastructure`;
 const KUCHING = [1.5533, 110.3592];
 
 // Map marker icon
@@ -98,7 +101,7 @@ function LocationPicker({ location, onLocationChange }) {
 
   const requestId = useRef(0);
 
-  // Reverse geocoding
+  // Reverse geocoding through Flask backend
   async function selectLocation(latitude, longitude) {
 
     const currentRequest = ++requestId.current;
@@ -119,12 +122,15 @@ function LocationPicker({ location, onLocationChange }) {
 
       const params = new URLSearchParams({
         lat: latitude,
-        lon: longitude,
-        limit: "1"
+        lon: longitude
       });
 
       const response = await fetch(
-        `${PHOTON_URL}/reverse?${params}`
+        `${API_URL}/geocode/reverse?${params}`,
+        {
+          method: "GET",
+          credentials: "include"
+        }
       );
 
       if (!response.ok) {
@@ -170,7 +176,7 @@ function LocationPicker({ location, onLocationChange }) {
     }
   }
 
-  // Forward geocoding
+  // Forward geocoding through Flask backend
   async function searchLocation() {
 
     if (!searchQuery.trim()) {
@@ -187,14 +193,15 @@ function LocationPicker({ location, onLocationChange }) {
     try {
 
       const params = new URLSearchParams({
-        q: searchQuery.trim(),
-        lat: "1.5533",
-        lon: "110.3592",
-        limit: "5"
+        q: searchQuery.trim()
       });
 
       const response = await fetch(
-        `${PHOTON_URL}/api/?${params}`
+        `${API_URL}/geocode/search?${params}`,
+        {
+          method: "GET",
+          credentials: "include"
+        }
       );
 
       if (!response.ok) {

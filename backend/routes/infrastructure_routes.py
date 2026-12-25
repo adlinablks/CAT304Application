@@ -1,5 +1,10 @@
+
+import json
 import math
 from uuid import uuid4
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 from flask import Blueprint, request, jsonify, session, current_app
 
@@ -23,7 +28,150 @@ from models.infrastructure_model import get_resident_report_tracking
 
 from services.recaptcha_service import verify_recaptcha
 
+
 infrastructure_bp = Blueprint("infrastructure", __name__)
+
+PHOTON_URL = "https://photon.komoot.io"
+PHOTON_TIMEOUT = 15
+
+
+# Send a request to the Photon geocoding service
+def photon_request(endpoint, parameters):
+
+    query_string = urlencode(parameters)
+
+    url = f"{PHOTON_URL}/{endpoint}?{query_string}"
+
+    photon_request_object = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "KWIFT-Infrastructure-Location/1.0"
+        }
+    )
+
+    with urlopen(
+        photon_request_object,
+        timeout=PHOTON_TIMEOUT
+    ) as response:
+
+        return json.loads(
+            response.read().decode("utf-8")
+        )
+
+
+# Retrieve an address from selected coordinates
+@infrastructure_bp.route(
+    "/geocode/reverse",
+    methods=["GET"]
+)
+def reverse_geocode():
+
+    try:
+        latitude = float(request.args.get("lat"))
+        longitude = float(request.args.get("lon"))
+
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({
+            "message": "Valid coordinates are required."
+        }), 400
+
+    if (
+        not math.isfinite(latitude)
+        or not math.isfinite(longitude)
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        return jsonify({
+            "message": "Invalid coordinates."
+        }), 400
+
+    try:
+
+        data = photon_request(
+            "reverse",
+            {
+                "lat": latitude,
+                "lon": longitude,
+                "limit": 1
+            }
+        )
+
+        return jsonify(data), 200
+
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+
+        current_app.logger.exception(
+            "Photon reverse geocoding request failed"
+        )
+
+        return jsonify({
+            "message": "Unable to retrieve the selected address."
+        }), 502
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Unexpected reverse geocoding error"
+        )
+
+        return jsonify({
+            "message": "Unable to retrieve the selected address."
+        }), 500
+
+
+# Search for locations using Photon
+@infrastructure_bp.route(
+    "/geocode/search",
+    methods=["GET"]
+)
+def search_geocode():
+
+    search_query = request.args.get("q", "").strip()
+
+    if not search_query:
+        return jsonify({
+            "message": "A location search term is required."
+        }), 400
+
+    if len(search_query) > 200:
+        return jsonify({
+            "message": "Search term is too long."
+        }), 400
+
+    try:
+
+        data = photon_request(
+            "api/",
+            {
+                "q": search_query,
+                "lat": 1.5533,
+                "lon": 110.3592,
+                "limit": 5
+            }
+        )
+
+        return jsonify(data), 200
+
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+
+        current_app.logger.exception(
+            "Photon location search request failed"
+        )
+
+        return jsonify({
+            "message": "Unable to search locations."
+        }), 502
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Unexpected location search error"
+        )
+
+        return jsonify({
+            "message": "Unable to search locations."
+        }), 500
 
 
 # Submit a new infrastructure report
@@ -163,7 +311,7 @@ def submit_report():
         + [(audio, "audio") for audio in audio_files]
     )
 
-        # Validate all files before uploading
+    # Validate all files before uploading
     try:
         for file, media_type in attachments:
             validate_media(file, media_type)
@@ -322,7 +470,7 @@ def report_details(report_id):
         for item in media:
             item["url"] = generate_signed_url(
                 item["storage_path"]
-    )
+            )
 
         return jsonify({
             "report": report,
@@ -338,12 +486,12 @@ def report_details(report_id):
             "message": "Unable to retrieve report details"
         }), 500
 
-    # Retrieve resident report tracking information
 
+# Retrieve resident report tracking information
 @infrastructure_bp.route(
     "/reports/<uuid:report_id>/tracking",
     methods=["GET"]
-)   
+)
 def resident_report_tracking(report_id):
 
     user_id = session.get("user_id")
