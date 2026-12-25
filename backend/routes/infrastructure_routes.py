@@ -1,6 +1,8 @@
 
 import json
 import math
+import time
+import threading
 from uuid import uuid4
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -32,32 +34,252 @@ from services.recaptcha_service import verify_recaptcha
 infrastructure_bp = Blueprint("infrastructure", __name__)
 
 PHOTON_URL = "https://photon.komoot.io"
-PHOTON_TIMEOUT = 15
+NOMINATIM_URL = "https://nominatim.openstreetmap.org"
+
+GEOCODING_TIMEOUT = 15
+
+# Nominatim public service protection
+NOMINATIM_USER_AGENT = (
+    "KWIFT-Infrastructure-Location/1.0 "
+    "(https://cat-304-application.vercel.app)"
+)
+
+NOMINATIM_MIN_INTERVAL = 1.1
+NOMINATIM_CACHE_DURATION = 86400
+
+_nominatim_lock = threading.Lock()
+_nominatim_last_request = 0
+_nominatim_cache = {}
 
 
-# Send a request to the Photon geocoding service
-def photon_request(endpoint, parameters):
+# Send a request to a geocoding service
+def geocoding_request(url, parameters, user_agent):
 
     query_string = urlencode(parameters)
+    request_url = f"{url}?{query_string}"
 
-    url = f"{PHOTON_URL}/{endpoint}?{query_string}"
-
-    photon_request_object = Request(
-        url,
+    request_object = Request(
+        request_url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "KWIFT-Infrastructure-Location/1.0"
+            "User-Agent": user_agent
         }
     )
 
     with urlopen(
-        photon_request_object,
-        timeout=PHOTON_TIMEOUT
+        request_object,
+        timeout=GEOCODING_TIMEOUT
     ) as response:
 
         return json.loads(
             response.read().decode("utf-8")
         )
+
+
+# Send a request to Photon
+def photon_request(endpoint, parameters):
+
+    return geocoding_request(
+        f"{PHOTON_URL}/{endpoint}",
+        parameters,
+        NOMINATIM_USER_AGENT
+    )
+
+
+# Send a rate-limited and cached request to Nominatim
+def nominatim_request(endpoint, parameters):
+
+    global _nominatim_last_request
+
+    cache_key = (
+        endpoint,
+        tuple(sorted(
+            (key, str(value))
+            for key, value in parameters.items()
+        ))
+    )
+
+    with _nominatim_lock:
+
+        # Return cached result when available
+        cached = _nominatim_cache.get(cache_key)
+
+        if cached:
+
+            cached_time, cached_data = cached
+
+            if time.time() - cached_time < NOMINATIM_CACHE_DURATION:
+                return cached_data
+
+            del _nominatim_cache[cache_key]
+
+        # Respect Nominatim's public request limit
+        elapsed = time.monotonic() - _nominatim_last_request
+
+        if elapsed < NOMINATIM_MIN_INTERVAL:
+            time.sleep(
+                NOMINATIM_MIN_INTERVAL - elapsed
+            )
+
+        _nominatim_last_request = time.monotonic()
+
+        data = geocoding_request(
+            f"{NOMINATIM_URL}/{endpoint}",
+            parameters,
+            NOMINATIM_USER_AGENT
+        )
+
+        # Keep cache size manageable
+        if len(_nominatim_cache) >= 500:
+            _nominatim_cache.clear()
+
+        _nominatim_cache[cache_key] = (
+            time.time(),
+            data
+        )
+
+        return data
+
+
+# Convert a Nominatim address into Photon-compatible properties
+def normalize_nominatim_address(result):
+
+    address = result.get("address", {})
+
+    return {
+        "name": (
+            result.get("name")
+            or address.get("road")
+            or address.get("suburb")
+            or address.get("neighbourhood")
+            or address.get("city")
+            or "Selected Location"
+        ),
+        "housenumber": address.get("house_number"),
+        "street": (
+            address.get("road")
+            or address.get("pedestrian")
+        ),
+        "district": (
+            address.get("city_district")
+            or address.get("suburb")
+            or address.get("neighbourhood")
+        ),
+        "city": (
+            address.get("city")
+            or address.get("town")
+            or address.get("village")
+        ),
+        "county": address.get("county"),
+        "state": address.get("state"),
+        "postcode": address.get("postcode"),
+        "country": address.get("country"),
+        "countrycode": address.get("country_code", "").upper(),
+        "type": result.get("type", ""),
+        "osm_id": result.get("osm_id"),
+        "osm_type": result.get("osm_type")
+    }
+
+
+# Convert Nominatim results into the GeoJSON format used by the frontend
+def normalize_nominatim_results(results):
+
+    features = []
+
+    for result in results:
+
+        try:
+            latitude = float(result["lat"])
+            longitude = float(result["lon"])
+
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        if (
+            not math.isfinite(latitude)
+            or not math.isfinite(longitude)
+            or not -90 <= latitude <= 90
+            or not -180 <= longitude <= 180
+        ):
+            continue
+
+        features.append({
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    longitude,
+                    latitude
+                ]
+            },
+            "properties": normalize_nominatim_address(result)
+        })
+
+    return {
+        "type": "FeatureCollection",
+        "features": features
+    }
+
+
+# Retrieve geocoding results using Photon first and Nominatim as backup
+def get_geocoding_results(endpoint, parameters):
+
+    try:
+
+        photon_data = photon_request(
+            endpoint,
+            parameters
+        )
+
+        if photon_data.get("features"):
+            return photon_data
+
+        current_app.logger.warning(
+            "Photon returned no geocoding results. Trying Nominatim."
+        )
+
+    except Exception as error:
+
+        current_app.logger.warning(
+            "Photon request failed. Trying Nominatim. Error: %s",
+            error
+        )
+
+    # Use Nominatim when Photon is unavailable
+    if endpoint == "reverse":
+
+        nominatim_data = nominatim_request(
+            "reverse",
+            {
+                "lat": parameters["lat"],
+                "lon": parameters["lon"],
+                "format": "jsonv2",
+                "addressdetails": 1
+            }
+        )
+
+        if not nominatim_data:
+            return {
+                "type": "FeatureCollection",
+                "features": []
+            }
+
+        return normalize_nominatim_results([
+            nominatim_data
+        ])
+
+    search_data = nominatim_request(
+        "search",
+        {
+            "q": parameters["q"],
+            "format": "jsonv2",
+            "addressdetails": 1,
+            "limit": parameters.get("limit", 5),
+            "countrycodes": "my"
+        }
+    )
+
+    return normalize_nominatim_results(search_data)
 
 
 # Retrieve an address from selected coordinates
@@ -88,7 +310,7 @@ def reverse_geocode():
 
     try:
 
-        data = photon_request(
+        data = get_geocoding_results(
             "reverse",
             {
                 "lat": latitude,
@@ -99,28 +321,18 @@ def reverse_geocode():
 
         return jsonify(data), 200
 
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+    except Exception:
 
         current_app.logger.exception(
-            "Photon reverse geocoding request failed"
+            "All reverse geocoding providers failed"
         )
 
         return jsonify({
             "message": "Unable to retrieve the selected address."
         }), 502
 
-    except Exception:
 
-        current_app.logger.exception(
-            "Unexpected reverse geocoding error"
-        )
-
-        return jsonify({
-            "message": "Unable to retrieve the selected address."
-        }), 500
-
-
-# Search for locations using Photon
+# Search for locations using Photon with Nominatim fallback
 @infrastructure_bp.route(
     "/geocode/search",
     methods=["GET"]
@@ -141,7 +353,7 @@ def search_geocode():
 
     try:
 
-        data = photon_request(
+        data = get_geocoding_results(
             "api/",
             {
                 "q": search_query,
@@ -153,25 +365,15 @@ def search_geocode():
 
         return jsonify(data), 200
 
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+    except Exception:
 
         current_app.logger.exception(
-            "Photon location search request failed"
+            "All location search providers failed"
         )
 
         return jsonify({
             "message": "Unable to search locations."
         }), 502
-
-    except Exception:
-
-        current_app.logger.exception(
-            "Unexpected location search error"
-        )
-
-        return jsonify({
-            "message": "Unable to search locations."
-        }), 500
 
 
 # Submit a new infrastructure report
