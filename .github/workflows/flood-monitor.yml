@@ -23,5 +23,8 @@ jobs:
           pip install -r backend/requirements.txt
 
       - name: Generate flood risk prediction
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           python -c "from machine_learning.live_prediction import get_live_prediction; import json; print(json.dumps(get_live_prediction(), indent=4))"
